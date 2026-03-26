@@ -54,4 +54,28 @@ describe('HighlightController', () => {
     expect(highlightEl).toBeNull();
     controller.dispose();
   });
+
+  it('should update highlight layer position', () => {
+    const controller = new HighlightController();
+    controller.start();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt' }));
+
+    const mockRect = {
+      left: 100,
+      top: 200,
+      width: 300,
+      height: 150,
+    };
+
+    controller.updateHighlightPosition(mockRect);
+
+    const highlightEl = document.querySelector('.__inlinenote_highlight') as HTMLDivElement;
+    expect(highlightEl.style.left).toBe('100px');
+    expect(highlightEl.style.top).toBe('200px');
+    expect(highlightEl.style.width).toBe('300px');
+    expect(highlightEl.style.height).toBe('150px');
+
+    controller.dispose();
+  });
 });
