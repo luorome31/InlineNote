@@ -52,4 +52,9 @@ Object.defineProperty(globalThis, 'chrome', {
   configurable: true,
 });
 
-(globalThis as any).portMock = portMock;
+// Global type augmentation for portMock
+declare global {
+  var portMock: typeof portMock;
+}
+
+globalThis.portMock = portMock;
