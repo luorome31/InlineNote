@@ -1,28 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ElementSelector } from './ElementSelector';
 
-// Default mock implementations
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const defaultComputedStyle = {
-  display: 'block',
-  visibility: 'visible',
-  opacity: '1',
-  pointerEvents: 'auto',
-};
-
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const defaultRect = {
-  width: 100,
-  height: 50,
-  top: 0,
-  left: 0,
-  bottom: 50,
-  right: 100,
-  x: 0,
-  y: 0,
-  toJSON: () => ({}),
-};
-
 describe('ElementSelector', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -218,6 +196,83 @@ describe('ElementSelector', () => {
       } as DOMRect);
 
       const result = selector.findSemanticBlockElement(span);
+
+      expect(result).toBeNull();
+    });
+  });
+
+  describe('getElementAtPoint', () => {
+    it('should return SelectedBlock when a semantic block element is found', () => {
+      const selector = new ElementSelector();
+      const p = document.createElement('p');
+      p.textContent =
+        'This is a paragraph with enough text to pass the length threshold (default min: 20 chars)';
+      document.body.appendChild(p);
+
+      document.elementFromPoint = vi.fn().mockReturnValue(p);
+      vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+        display: 'block',
+        visibility: 'visible',
+        opacity: '1',
+        pointerEvents: 'auto',
+      } as CSSStyleDeclaration);
+      const mockRect = {
+        width: 200,
+        height: 60,
+        top: 10,
+        left: 20,
+        bottom: 70,
+        right: 220,
+        x: 20,
+        y: 10,
+        toJSON: () => ({}),
+      } as DOMRect;
+      vi.spyOn(p, 'getBoundingClientRect').mockReturnValue(mockRect);
+
+      const result = selector.getElementAtPoint(50, 30);
+
+      expect(result).not.toBeNull();
+      expect(result?.element).toBe(p);
+      expect(result?.text).toBe((p.textContent ?? '').trim());
+      expect(result?.rect).toBe(mockRect);
+    });
+
+    it('should return null when elementFromPoint returns null', () => {
+      const selector = new ElementSelector();
+      document.elementFromPoint = vi.fn().mockReturnValue(null);
+
+      const result = selector.getElementAtPoint(50, 30);
+
+      expect(result).toBeNull();
+    });
+
+    it('should return null when no semantic block element is found', () => {
+      const selector = new ElementSelector();
+      // A <span> is not in blockSelectors and has no block-level ancestor inside body
+      const span = document.createElement('span');
+      span.textContent = 'short';
+      document.body.appendChild(span);
+
+      document.elementFromPoint = vi.fn().mockReturnValue(span);
+      vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+        display: 'inline',
+        visibility: 'visible',
+        opacity: '1',
+        pointerEvents: 'auto',
+      } as CSSStyleDeclaration);
+      vi.spyOn(span, 'getBoundingClientRect').mockReturnValue({
+        width: 50,
+        height: 20,
+        top: 0,
+        left: 0,
+        bottom: 20,
+        right: 50,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect);
+
+      const result = selector.getElementAtPoint(10, 10);
 
       expect(result).toBeNull();
     });
