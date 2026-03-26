@@ -17,6 +17,7 @@ export function useElementSelector(options?: ElementSelectorOptions) {
     return () => {
       selector.stop();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const clearSelection = useCallback(() => {

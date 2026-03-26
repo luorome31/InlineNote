@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ElementSelector } from './ElementSelector';
 
 // Default mock implementations
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const defaultComputedStyle = {
   display: 'block',
   visibility: 'visible',
@@ -9,6 +10,7 @@ const defaultComputedStyle = {
   pointerEvents: 'auto',
 };
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const defaultRect = {
   width: 100,
   height: 50,
