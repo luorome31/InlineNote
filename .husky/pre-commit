@@ -1,0 +1,1 @@
+npx lint-staged 2>&1 | head -20
