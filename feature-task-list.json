@@ -1,0 +1,133 @@
+{
+  "$schema": "./docs/schemas/feature-task-list.schema.json",
+  "project": "InlineNote",
+  "version": "1.0.0",
+  "tasks": [
+    {
+      "id": "T001",
+      "description": "项目工程化配置：配置 Vitest 测试框架、ESLint、Prettier，建立 CI/CD 基础",
+      "status": "pending",
+      "priority": "high",
+      "dependencies": []
+    },
+    {
+      "id": "T002",
+      "description": "Content Script 骨架：实现 mousemove 监听、elementFromPoint 获取当前元素、语义块级元素向上遍历",
+      "status": "pending",
+      "priority": "high",
+      "dependencies": ["T001"]
+    },
+    {
+      "id": "T003",
+      "description": "Alt 键高亮反馈：按住 Alt 时给命中元素添加半透明 background-color 视觉反馈",
+      "status": "pending",
+      "priority": "medium",
+      "dependencies": ["T002"]
+    },
+    {
+      "id": "T004",
+      "description": "Shadow DOM 笔记卡片：实现 insertAdjacentElement 注入、attachShadow 样式隔离、卡片基础 UI 结构",
+      "status": "pending",
+      "priority": "high",
+      "dependencies": ["T002"]
+    },
+    {
+      "id": "T005",
+      "description": "Background Worker 骨架：建立与 Content Script 的消息传递通道、LLM API 请求框架",
+      "status": "pending",
+      "priority": "high",
+      "dependencies": ["T001"]
+    },
+    {
+      "id": "T006",
+      "description": "LLM API 通信：封装 fetch 请求、对接 OpenAI 兼容格式 API、支持 DeepSeek/GPT/本地模型",
+      "status": "pending",
+      "priority": "high",
+      "dependencies": ["T005"]
+    },
+    {
+      "id": "T007",
+      "description": "流式响应处理：解析 HTTP SSE 流、实现 STREAM_CHUNK 消息推送、打字机渲染效果",
+      "status": "pending",
+      "priority": "high",
+      "dependencies": ["T006"]
+    },
+    {
+      "id": "T008",
+      "description": "笔记数据模型：定义 NoteData 接口、实现 URL 维度扁平化存储结构",
+      "status": "pending",
+      "priority": "high",
+      "dependencies": ["T004", "T005"]
+    },
+    {
+      "id": "T009",
+      "description": "数据持久化：使用 chrome.storage.local 读写笔记、实现 IndexedDB 备份方案",
+      "status": "pending",
+      "priority": "high",
+      "dependencies": ["T008"]
+    },
+    {
+      "id": "T010",
+      "description": "卡片交互功能：折叠/展开下拉、原文引用区、AI 回答区 Markdown 渲染、删除按钮",
+      "status": "pending",
+      "priority": "high",
+      "dependencies": ["T004"]
+    },
+    {
+      "id": "T011",
+      "description": "Popup UI：实现当前页笔记概览列表、一键导出 Markdown 文件",
+      "status": "pending",
+      "priority": "medium",
+      "dependencies": ["T009", "T010"]
+    },
+    {
+      "id": "T012",
+      "description": "Options UI：API Key 设置、自定义 Prompt 模板管理、全局笔记数据导出",
+      "status": "pending",
+      "priority": "medium",
+      "dependencies": ["T009"]
+    },
+    {
+      "id": "T013",
+      "description": "Markdown 导出：遍历笔记数组、blockquoute 包裹原文、Blob 下载实现",
+      "status": "pending",
+      "priority": "medium",
+      "dependencies": ["T009"]
+    },
+    {
+      "id": "T014",
+      "description": "快捷键体系：定义 Alt+N 创建笔记、Escape 取消、Ctrl+S 导出当前页",
+      "status": "pending",
+      "priority": "medium",
+      "dependencies": ["T002", "T004"]
+    },
+    {
+      "id": "T015",
+      "description": "错误处理：网络超时重试、API 限流处理、存储配额超限提示",
+      "status": "pending",
+      "priority": "medium",
+      "dependencies": ["T006", "T009"]
+    },
+    {
+      "id": "T016",
+      "description": "生产构建优化：Tree-shaking、Code splitting、Icon 自动化生成",
+      "status": "pending",
+      "priority": "low",
+      "dependencies": ["T011", "T012"]
+    },
+    {
+      "id": "T017",
+      "description": "Firefox 兼容：调整 background script 注册方式、permission 差异处理",
+      "status": "pending",
+      "priority": "low",
+      "dependencies": ["T005"]
+    },
+    {
+      "id": "T018",
+      "description": "端到端测试：编写 E2E 测试覆盖核心用户流程",
+      "status": "pending",
+      "priority": "low",
+      "dependencies": ["T001", "T014"]
+    }
+  ]
+}
