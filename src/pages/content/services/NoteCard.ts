@@ -117,4 +117,16 @@ export class NoteCard {
       this.shadow = null;
     }
   }
+
+  updateAIResponse(html: string): void {
+    if (!this.shadow) return;
+    const aiResponse = this.shadow.querySelector('.ai-response');
+    if (aiResponse) {
+      aiResponse.innerHTML = html;
+    }
+  }
+
+  getShadowRoot(): ShadowRoot | null {
+    return this.shadow;
+  }
 }
