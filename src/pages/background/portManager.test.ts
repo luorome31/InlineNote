@@ -65,7 +65,7 @@ describe('PortManager', () => {
       const port = { ...mockPort, sender: { tab: { id: 100 } }, postMessage: vi.fn() };
       portManager.handleConnect(port as any);
 
-      const message = { type: 'STREAM_CHUNK', direction: 'to-content' as const, payload: { chunk: 'hello' } };
+      const message = { type: 'STREAM_CHUNK' as const, direction: 'to-content' as const, payload: { chunk: 'hello' } };
       portManager.sendToContent(100, message);
 
       expect(port.postMessage).toHaveBeenCalledWith(message);
@@ -74,7 +74,7 @@ describe('PortManager', () => {
     it('should warn when no port found for tabId', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-      const message = { type: 'STREAM_CHUNK', direction: 'to-content' as const, payload: { chunk: 'hello' } };
+      const message = { type: 'STREAM_CHUNK' as const, direction: 'to-content' as const, payload: { chunk: 'hello' } };
       portManager.sendToContent(999, message);
 
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('No port found'));

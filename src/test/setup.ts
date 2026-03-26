@@ -53,8 +53,14 @@ Object.defineProperty(globalThis, 'chrome', {
 });
 
 // Global type augmentation for portMock
+interface PortMock {
+  postMessage: ReturnType<typeof vi.fn>;
+  onMessage: { addListener: ReturnType<typeof vi.fn>; removeListener: ReturnType<typeof vi.fn> };
+  disconnect: ReturnType<typeof vi.fn>;
+}
+
 declare global {
-  var portMock: typeof portMock;
+  var portMock: PortMock;
 }
 
 globalThis.portMock = portMock;
