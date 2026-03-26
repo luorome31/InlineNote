@@ -390,3 +390,7 @@ $RECYCLE.BIN/
 
 #generated manifest
 public/manifest.json
+
+# worktrees
+.worktrees/
+worktrees/
