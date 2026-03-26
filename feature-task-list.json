@@ -34,7 +34,7 @@
     {
       "id": "T005",
       "description": "Background Worker 骨架：建立与 Content Script 的消息传递通道、LLM API 请求框架",
-      "status": "pending",
+      "status": "passed",
       "priority": "high",
       "dependencies": ["T001"]
     },
