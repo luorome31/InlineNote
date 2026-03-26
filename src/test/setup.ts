@@ -1,12 +1,12 @@
-import { afterEach, vi } from 'vitest'
-import { cleanup } from '@testing-library/react'
-import '@testing-library/jest-dom'
+import { afterEach, vi } from 'vitest';
+import { cleanup } from '@testing-library/react';
+import '@testing-library/jest-dom';
 
 // cleanup after each test
 // runs after each test case
 afterEach(() => {
-  cleanup()
-})
+  cleanup();
+});
 
 const chromeMock = {
   runtime: {
@@ -14,26 +14,26 @@ const chromeMock = {
     sendMessage: vi.fn(),
     onMessage: {
       addListener: vi.fn(),
-      removeListener: vi.fn()
-    }
+      removeListener: vi.fn(),
+    },
   },
   storage: {
     local: {
       get: vi.fn(),
       set: vi.fn(),
-      remove: vi.fn()
-    }
+      remove: vi.fn(),
+    },
   },
   tabs: {
-    sendMessage: vi.fn()
+    sendMessage: vi.fn(),
   },
   downloads: {
-    download: vi.fn()
-  }
-}
+    download: vi.fn(),
+  },
+};
 
 Object.defineProperty(globalThis, 'chrome', {
   value: chromeMock,
   writable: true,
-  configurable: true
-})
+  configurable: true,
+});

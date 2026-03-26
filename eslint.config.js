@@ -49,6 +49,6 @@ export default [
   },
   prettierPlugin,
   {
-    ignores: ['dist/**', 'node_modules/**', '*.config.js']
+    ignores: ['dist/**', 'node_modules/**']
   }
 ]
