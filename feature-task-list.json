@@ -13,7 +13,7 @@
     {
       "id": "T002",
       "description": "Content Script 骨架：实现 mousemove 监听、elementFromPoint 获取当前元素、语义块级元素向上遍历",
-      "status": "pending",
+      "status": "passed",
       "priority": "high",
       "dependencies": ["T001"]
     },
