@@ -58,4 +58,47 @@ describe('NoteCard', () => {
     expect(target.nextElementSibling?.className).not.toBe('__inlinenote_card_host');
     expect(document.querySelector('.__inlinenote_card_host')).toBeNull();
   });
+
+  it('should update ai-response content', () => {
+    const target = document.querySelector('#test-target') as HTMLElement;
+    const card = new NoteCard({
+      originalText: 'Test text',
+      targetElement: target,
+    });
+
+    card.mount();
+    card.updateAIResponse('<p>AI 的回复内容</p>');
+
+    const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
+    expect(aiResponse?.innerHTML).toBe('<p>AI 的回复内容</p>');
+  });
+
+  it('should handle multiple cards on same page', () => {
+    const target1 = document.querySelector('#test-target') as HTMLElement;
+    const target2 = document.createElement('div');
+    target2.textContent = 'Second target';
+    document.body.appendChild(target2);
+
+    const card1 = new NoteCard({
+      originalText: 'First text',
+      targetElement: target1,
+    });
+
+    const card2 = new NoteCard({
+      originalText: 'Second text',
+      targetElement: target2 as HTMLElement,
+    });
+
+    card1.mount();
+    card2.mount();
+
+    const hosts = document.querySelectorAll('.__inlinenote_card_host');
+    expect(hosts.length).toBe(2);
+
+    card1.unmount();
+    expect(document.querySelectorAll('.__inlinenote_card_host').length).toBe(1);
+
+    card2.unmount();
+    expect(document.querySelector('.__inlinenote_card_host')).toBeNull();
+  });
 });
