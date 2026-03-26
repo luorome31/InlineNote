@@ -2,24 +2,50 @@ export class HighlightController {
   private boundKeyDown: ((e: KeyboardEvent) => void) | null = null;
   private boundKeyUp: ((e: KeyboardEvent) => void) | null = null;
   private isAltPressed = false;
+  private highlightLayer: HTMLDivElement | null = null;
 
   constructor() {}
 
+  private createHighlightLayer(): void {
+    if (this.highlightLayer) return;
+    this.highlightLayer = document.createElement('div');
+    this.highlightLayer.className = '__inlinenote_highlight';
+    this.highlightLayer.style.cssText = `
+      position: fixed;
+      pointer-events: none;
+      border: 2px dashed rgba(255, 200, 0, 0.6);
+      border-radius: 4px;
+      z-index: 2147483647;
+      transition: all 0.1s ease;
+    `;
+    document.body.appendChild(this.highlightLayer);
+  }
+
+  private removeHighlightLayer(): void {
+    if (this.highlightLayer) {
+      this.highlightLayer.remove();
+      this.highlightLayer = null;
+    }
+  }
+
+  private handleKeyDown(e: KeyboardEvent): void {
+    if (e.key === 'Alt') {
+      this.isAltPressed = true;
+      this.createHighlightLayer();
+    }
+  }
+
+  private handleKeyUp(e: KeyboardEvent): void {
+    if (e.key === 'Alt') {
+      this.isAltPressed = false;
+      this.removeHighlightLayer();
+    }
+  }
+
   start(): void {
     if (this.boundKeyDown) return;
-
-    this.boundKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Alt') {
-        this.isAltPressed = true;
-      }
-    };
-
-    this.boundKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'Alt') {
-        this.isAltPressed = false;
-      }
-    };
-
+    this.boundKeyDown = this.handleKeyDown.bind(this);
+    this.boundKeyUp = this.handleKeyUp.bind(this);
     document.addEventListener('keydown', this.boundKeyDown);
     document.addEventListener('keyup', this.boundKeyUp);
   }
@@ -33,6 +59,7 @@ export class HighlightController {
       document.removeEventListener('keyup', this.boundKeyUp);
       this.boundKeyUp = null;
     }
+    this.removeHighlightLayer();
     this.isAltPressed = false;
   }
 }

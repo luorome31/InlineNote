@@ -28,4 +28,30 @@ describe('HighlightController', () => {
     expect(removeEventListenerSpy).toHaveBeenCalledWith('keydown', expect.any(Function));
     expect(removeEventListenerSpy).toHaveBeenCalledWith('keyup', expect.any(Function));
   });
+
+  it('should create highlight layer on Alt keydown', () => {
+    const controller = new HighlightController();
+    controller.start();
+
+    const event = new KeyboardEvent('keydown', { key: 'Alt' });
+    document.dispatchEvent(event);
+
+    const highlightEl = document.querySelector('.__inlinenote_highlight');
+    expect(highlightEl).not.toBeNull();
+    expect(highlightEl?.tagName).toBe('DIV');
+
+    controller.dispose();
+  });
+
+  it('should remove highlight layer on Alt keyup', () => {
+    const controller = new HighlightController();
+    controller.start();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt' }));
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }));
+
+    const highlightEl = document.querySelector('.__inlinenote_highlight');
+    expect(highlightEl).toBeNull();
+    controller.dispose();
+  });
 });
