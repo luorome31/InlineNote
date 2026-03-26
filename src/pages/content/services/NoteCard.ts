@@ -18,7 +18,8 @@ export class NoteCard {
 
     this.host = document.createElement('div');
     this.host.className = '__inlinenote_card_host';
-    this.host.style.cssText = 'all: initial; position: absolute;';
+    // Use position: relative to keep in-flow after target element
+    this.host.style.cssText = 'all: initial; position: relative; display: block;';
 
     this.options.targetElement.insertAdjacentElement('afterend', this.host);
 
@@ -41,6 +42,7 @@ export class NoteCard {
         min-width: 320px;
         max-width: 480px;
         overflow: hidden;
+        margin-top: 8px;
       }
       .card-header {
         display: flex;
@@ -61,6 +63,9 @@ export class NoteCard {
         font-size: 20px;
         cursor: pointer;
         padding: 0 4px;
+      }
+      .close-btn:hover {
+        color: #fff;
       }
       .original-text {
         margin: 12px 16px;
@@ -83,31 +88,45 @@ export class NoteCard {
 
     const card = document.createElement('div');
     card.className = 'note-card';
-    card.innerHTML = `
-      <div class="card-header">
-        <span class="logo">InlineNote</span>
-        <button class="close-btn">×</button>
-      </div>
-      <div class="card-body">
-        <blockquote class="original-text">${this.escapeHtml(this.options.originalText)}</blockquote>
-        <div class="ai-response">等待 AI 回复...</div>
-      </div>
-    `;
 
-    this.shadow.appendChild(style);
-    this.shadow.appendChild(card);
+    const header = document.createElement('div');
+    header.className = 'card-header';
 
-    const closeBtn = this.shadow.querySelector('.close-btn');
-    closeBtn?.addEventListener('click', () => {
+    const logo = document.createElement('span');
+    logo.className = 'logo';
+    logo.textContent = 'InlineNote';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'close-btn';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', 'Close note');
+    closeBtn.addEventListener('click', () => {
       this.options.onClose?.();
       this.unmount();
     });
-  }
 
-  private escapeHtml(text: string): string {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    header.appendChild(logo);
+    header.appendChild(closeBtn);
+
+    const body = document.createElement('div');
+    body.className = 'card-body';
+
+    const originalText = document.createElement('blockquote');
+    originalText.className = 'original-text';
+    originalText.textContent = this.options.originalText;
+
+    const aiResponse = document.createElement('div');
+    aiResponse.className = 'ai-response';
+    aiResponse.textContent = '等待 AI 回复...';
+
+    body.appendChild(originalText);
+    body.appendChild(aiResponse);
+
+    card.appendChild(header);
+    card.appendChild(body);
+
+    this.shadow.appendChild(style);
+    this.shadow.appendChild(card);
   }
 
   unmount(): void {
@@ -122,8 +141,20 @@ export class NoteCard {
     if (!this.shadow) return;
     const aiResponse = this.shadow.querySelector('.ai-response');
     if (aiResponse) {
-      aiResponse.innerHTML = html;
+      // Sanitize HTML: remove script tags and event handlers to prevent XSS
+      const sanitized = this.sanitizeHtml(html);
+      aiResponse.innerHTML = sanitized;
     }
+  }
+
+  private sanitizeHtml(html: string): string {
+    // Remove script tags
+    let sanitized = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+    // Remove event handlers (onclick, onerror, etc.)
+    sanitized = sanitized.replace(/\s*on\w+="[^"]*"/gi, '');
+    sanitized = sanitized.replace(/\s*on\w+='[^']*'/gi, '');
+    sanitized = sanitized.replace(/\s*on\w+=\{[^}]*\}/gi, '');
+    return sanitized;
   }
 
   getShadowRoot(): ShadowRoot | null {

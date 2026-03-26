@@ -1,8 +1,9 @@
 export class HighlightController {
   private boundKeyDown: ((e: KeyboardEvent) => void) | null = null;
   private boundKeyUp: ((e: KeyboardEvent) => void) | null = null;
-  private isAltPressed = false;
+  private boundBlur: (() => void) | null = null;
   private highlightLayer: HTMLDivElement | null = null;
+  private lastRect: { left: number; top: number; width: number; height: number } | null = null;
 
   constructor() {}
 
@@ -17,8 +18,14 @@ export class HighlightController {
       border-radius: 4px;
       z-index: 2147483647;
       transition: all 0.1s ease;
+      box-sizing: border-box;
     `;
     document.body.appendChild(this.highlightLayer);
+
+    // Position immediately if we have a cached rect
+    if (this.lastRect) {
+      this.updateHighlightPosition(this.lastRect);
+    }
   }
 
   updateHighlightPosition(rect: {
@@ -27,6 +34,7 @@ export class HighlightController {
     width: number;
     height: number;
   }): void {
+    this.lastRect = rect;
     if (!this.highlightLayer) return;
     this.highlightLayer.style.left = `${rect.left}px`;
     this.highlightLayer.style.top = `${rect.top}px`;
@@ -43,24 +51,29 @@ export class HighlightController {
 
   private handleKeyDown(e: KeyboardEvent): void {
     if (e.key === 'Alt') {
-      this.isAltPressed = true;
       this.createHighlightLayer();
     }
   }
 
   private handleKeyUp(e: KeyboardEvent): void {
     if (e.key === 'Alt') {
-      this.isAltPressed = false;
       this.removeHighlightLayer();
     }
+  }
+
+  // Handle window blur (e.g., Alt+TAB) - remove highlight if Alt was pressed
+  private handleBlur(): void {
+    this.removeHighlightLayer();
   }
 
   start(): void {
     if (this.boundKeyDown) return;
     this.boundKeyDown = this.handleKeyDown.bind(this);
     this.boundKeyUp = this.handleKeyUp.bind(this);
+    this.boundBlur = this.handleBlur.bind(this);
     document.addEventListener('keydown', this.boundKeyDown);
     document.addEventListener('keyup', this.boundKeyUp);
+    window.addEventListener('blur', this.boundBlur);
   }
 
   dispose(): void {
@@ -72,7 +85,10 @@ export class HighlightController {
       document.removeEventListener('keyup', this.boundKeyUp);
       this.boundKeyUp = null;
     }
+    if (this.boundBlur) {
+      window.removeEventListener('blur', this.boundBlur);
+      this.boundBlur = null;
+    }
     this.removeHighlightLayer();
-    this.isAltPressed = false;
   }
 }
