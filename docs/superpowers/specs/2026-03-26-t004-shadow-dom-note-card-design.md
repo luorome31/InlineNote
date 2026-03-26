@@ -10,17 +10,15 @@
 Semantic Block Element
     ↓ insertAdjacentElement('afterend')
 <div class="__inlinenote_card_host">  (Shadow DOM host)
-    └── #shadow-root (closed mode)
+    └── #shadow-root (open mode)
         └── <style> 隔离样式 </style>
         └── <div class="note-card">
             ├── <div class="card-header">
             │   ├── <span class="logo"> InlineNote </span>
-            │   └── <button class="close-btn"> × </button>
+            │   └── <button class="close-btn" aria-label="Close note"> × </button>
             ├── <div class="card-body">
             │   ├── <blockquote class="original-text"> 原文引用 </blockquote>
             │   └── <div class="ai-response"> AI 回复占位 </div>
-            └── <div class="card-footer">
-                └── (预留: 折叠/展开/删除按钮)
 ```
 
 ### 文件结构
@@ -31,8 +29,6 @@ src/pages/content/
 │   ├── ElementSelector.ts      # 已有
 │   ├── HighlightController.ts   # T003
 │   └── NoteCard.ts              # 新增: 笔记卡片渲染
-├── components/
-│   └── NoteCard.shadow.css     # 新增: Shadow DOM 样式
 ├── hooks/
 │   └── useElementSelector.ts   # 已有
 ├── index.tsx                   # 重构: 整合 NoteCard
@@ -45,10 +41,12 @@ src/pages/content/
 ```typescript
 const host = document.createElement('div');
 host.className = '__inlinenote_card_host';
-host.style.cssText = 'all: initial; position: absolute;';
+// 使用 position: relative 保持 in-flow 定位
+host.style.cssText = 'all: initial; position: relative; display: block;';
 targetElement.insertAdjacentElement('afterend', host);
 
-const shadow = host.attachShadow({ mode: 'closed' });
+// 使用 mode: 'open' 以便测试访问 shadowRoot
+const shadow = host.attachShadow({ mode: 'open' });
 shadow.appendChild(styleEl);
 shadow.appendChild(cardEl);
 ```
@@ -69,6 +67,7 @@ shadow.appendChild(cardEl);
   min-width: 320px;
   max-width: 480px;
   overflow: hidden;
+  margin-top: 8px;
 }
 
 .card-header {
@@ -92,6 +91,10 @@ shadow.appendChild(cardEl);
   font-size: 20px;
   cursor: pointer;
   padding: 0 4px;
+}
+
+.close-btn:hover {
+  color: #fff;
 }
 
 .original-text {
@@ -120,9 +123,14 @@ shadow.appendChild(cardEl);
 
 ### 4. 样式隔离保证
 
-- Shadow DOM `mode: 'closed'` 防止外部访问
+- Shadow DOM `mode: 'open'` 允许测试访问 shadowRoot
 - 所有样式内联在 Shadow root 内
 - 不依赖外部 CSS 变量或类名
+
+### 5. 安全考虑
+
+- `updateAIResponse()` 使用 `sanitizeHtml()` 过滤 XSS风险（移除 script 标签和事件处理器）
+- 关闭按钮添加 `aria-label` 保证无障碍访问
 
 ## 接口设计
 
@@ -138,15 +146,17 @@ export class NoteCard {
   constructor(options: NoteCardOptions);
   mount(): void; // 插入到 DOM
   unmount(): void; // 从 DOM 移除
-  updateAIResponse(html: string): void; // 更新 AI 回复
+  updateAIResponse(html: string): void; // 更新 AI 回复（带 XSS 过滤）
+  getShadowRoot(): ShadowRoot | null; // 获取 shadowRoot（用于测试）
 }
 ```
 
 ## 实现清单
 
-- [ ] 创建 `src/pages/content/services/NoteCard.ts`
-- [ ] 创建 `src/pages/content/components/NoteCard.shadow.css`
-- [ ] 创建 `src/pages/content/services/NoteCard.test.ts`
-- [ ] 验证 Shadow DOM 样式隔离
-- [ ] 验证多卡片场景（同一页面多个笔记）
-- [ ] 验证卡片在滚动后仍正确定位
+- [x] 创建 `src/pages/content/services/NoteCard.ts`
+- [x] 创建 `src/pages/content/services/NoteCard.test.ts`
+- [x] 验证 Shadow DOM 样式隔离
+- [x] 验证多卡片场景（同一页面多个笔记）
+- [x] 验证卡片在滚动后仍正确定位
+- [x] 添加 aria-label 无障碍支持
+- [x] 添加 XSS 过滤保护

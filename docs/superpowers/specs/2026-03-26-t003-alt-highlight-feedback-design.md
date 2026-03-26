@@ -10,9 +10,10 @@
 ElementSelector (已有)
     ↓ onSelect callback (mousemove 时触发)
 HighlightController (新增)
-    ├── isAltPressed 状态 (keydown/keyup 维护)
     ├── highlightLayer 引用 (避免重复创建)
-    └── updateHighlight(block) 方法
+    ├── lastRect 缓存 (用于 Alt 按下时立即定位)
+    ├── updateHighlightPosition(rect) 方法
+    └── blur 事件处理 (Alt+TAB 切换时清除高亮)
 ```
 
 ### 文件结构
@@ -41,34 +42,38 @@ src/pages/content/
   border-radius: 4px;
   z-index: 2147483647;
   transition: all 0.1s ease;
+  box-sizing: border-box;
 "
 ></div>
 ```
 
 ### 2. 事件处理
 
-| 事件            | 动作                                    |
-| --------------- | --------------------------------------- |
-| `keydown` (Alt) | 设置 isAltPressed=true，创建/显示高亮层 |
-| `keyup` (Alt)   | 设置 isAltPressed=false，移除高亮层     |
-| `mousemove`     | 高亮层跟随 block rect 更新位置          |
+| 事件            | 动作                                 |
+| --------------- | ------------------------------------ |
+| `keydown` (Alt) | 创建高亮层，若有缓存 rect 则立即定位 |
+| `keyup` (Alt)   | 移除高亮层                           |
+| `blur` (window) | 移除高亮层（处理 Alt+TAB 切换场景）  |
+| `mousemove`     | 高亮层跟随 block rect 更新位置       |
 
 ### 3. 样式隔离
 
 - 使用 `__inlinenote_` 前缀避免冲突
 - `pointer-events: none` 确保不阻挡鼠标事件
 - `z-index: 2147483647` 最大值确保显示在最上层
+- `box-sizing: border-box` 确保 border 不撑大尺寸
 - 虚线框: `2px dashed` + 半透明橙色
 
 ### 4. 位置计算
 
 ```typescript
-function updateHighlight(block: SelectedBlock) {
-  const { rect } = block;
-  highlightLayer.style.left = `${rect.left}px`;
-  highlightLayer.style.top = `${rect.top}px`;
-  highlightLayer.style.width = `${rect.width}px`;
-  highlightLayer.style.height = `${rect.height}px`;
+updateHighlightPosition(rect: { left: number; top: number; width: number; height: number }): void {
+  this.lastRect = rect;
+  if (!this.highlightLayer) return;
+  this.highlightLayer.style.left = `${rect.left}px`;
+  this.highlightLayer.style.top = `${rect.top}px`;
+  this.highlightLayer.style.width = `${rect.width}px`;
+  this.highlightLayer.style.height = `${rect.height}px`;
 }
 ```
 
@@ -77,17 +82,16 @@ function updateHighlight(block: SelectedBlock) {
 ```typescript
 // src/pages/content/services/HighlightController.ts
 export class HighlightController {
-  constructor(onBlockChange?: (block: SelectedBlock | null) => void);
   start(): void;
-  stop(): void;
   dispose(): void; // 清理所有事件监听和高亮层
+  updateHighlightPosition(rect: { left: number; top: number; width: number; height: number }): void;
 }
 ```
 
 ## 实现清单
 
-- [ ] 创建 `src/pages/content/services/HighlightController.ts`
-- [ ] 创建 `src/pages/content/services/HighlightController.test.ts`
-- [ ] 重构 `src/pages/content/index.tsx` 整合 HighlightController
-- [ ] 验证高亮显示/隐藏正确
-- [ ] 验证多页面/iframe 场景不冲突
+- [x] 创建 `src/pages/content/services/HighlightController.ts`
+- [x] 创建 `src/pages/content/services/HighlightController.test.ts`
+- [x] 重构 `src/pages/content/index.tsx` 整合 HighlightController
+- [x] 验证高亮显示/隐藏正确
+- [x] 验证 Alt+TAB 切换时高亮清除
