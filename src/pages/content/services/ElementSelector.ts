@@ -16,8 +16,12 @@ export class ElementSelector {
   constructor(options: ElementSelectorOptions = {}) {
     this.throttleMs = options.throttleMs ?? 16;
     this.minTextLength = options.minTextLength ?? 20;
-    this.blockSelectors = [...DEFAULT_BLOCK_SELECTORS];
-    this.interactiveSelectors = [...DEFAULT_INTERACTIVE_SELECTORS];
+    this.blockSelectors = options.blockSelectors
+      ? [...DEFAULT_BLOCK_SELECTORS, ...options.blockSelectors]
+      : [...DEFAULT_BLOCK_SELECTORS];
+    this.interactiveSelectors = options.interactiveSelectors
+      ? [...DEFAULT_INTERACTIVE_SELECTORS, ...options.interactiveSelectors]
+      : [...DEFAULT_INTERACTIVE_SELECTORS];
   }
 
   /**
