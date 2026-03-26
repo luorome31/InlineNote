@@ -6,6 +6,10 @@ import typescriptPlugin from '@typescript-eslint/eslint-plugin'
 import prettierPlugin from 'eslint-config-prettier'
 import jsxA11yPlugin from 'eslint-plugin-jsx-a11y'
 import importPlugin from 'eslint-plugin-import'
+import path from 'path'
+import { fileURLToPath } from 'url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default [
   js.configs.recommended,
@@ -16,7 +20,9 @@ export default [
       parserOptions: {
         ecmaFeatures: { jsx: true },
         ecmaVersion: 'latest',
-        sourceType: 'module'
+        sourceType: 'module',
+        tsconfigRootDir: __dirname,
+        project: ['./tsconfig.json']
       },
       globals: {
         chrome: 'readonly',
@@ -24,7 +30,14 @@ export default [
         document: 'readonly',
         window: 'readonly',
         navigator: 'readonly',
-        SVGSVGElement: 'readonly'
+        SVGSVGElement: 'readonly',
+        HTMLElement: 'readonly',
+        Element: 'readonly',
+        DOMRect: 'readonly',
+        MouseEvent: 'readonly',
+        Event: 'readonly',
+        getComputedStyle: 'readonly',
+        CSSStyleDeclaration: 'readonly'
       }
     },
     plugins: {
@@ -49,6 +62,6 @@ export default [
   },
   prettierPlugin,
   {
-    ignores: ['dist/**', 'node_modules/**']
+    ignores: ['dist/**', 'node_modules/**', 'src/test/**']
   }
 ]
