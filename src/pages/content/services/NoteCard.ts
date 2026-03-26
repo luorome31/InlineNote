@@ -110,7 +110,7 @@ export class NoteCard {
     return div.innerHTML;
   }
 
-  private unmount(): void {
+  unmount(): void {
     if (this.host) {
       this.host.remove();
       this.host = null;
