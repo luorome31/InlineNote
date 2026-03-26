@@ -21,6 +21,19 @@ export class HighlightController {
     document.body.appendChild(this.highlightLayer);
   }
 
+  updateHighlightPosition(rect: {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  }): void {
+    if (!this.highlightLayer) return;
+    this.highlightLayer.style.left = `${rect.left}px`;
+    this.highlightLayer.style.top = `${rect.top}px`;
+    this.highlightLayer.style.width = `${rect.width}px`;
+    this.highlightLayer.style.height = `${rect.height}px`;
+  }
+
   private removeHighlightLayer(): void {
     if (this.highlightLayer) {
       this.highlightLayer.remove();
