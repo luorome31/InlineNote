@@ -19,7 +19,7 @@
     },
     {
       "id": "T003",
-      "description": "Alt 键高亮反馈：按住 Alt 时给命中元素添加半透明 background-color 视觉反馈",
+      "description": "Alt 键高亮反馈：按住 Alt 时给命中元素添加半透明虚线框视觉反馈",
       "status": "passed",
       "priority": "medium",
       "dependencies": ["T002"]
