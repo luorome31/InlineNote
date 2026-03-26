@@ -12,6 +12,7 @@ export class ElementSelector {
   private interactiveSelectors: string[];
   private lastFireTime = 0;
   private boundHandler: ((e: MouseEvent) => void) | null = null;
+  private onSelectCallback: ((block: SelectedBlock) => void) | null = null;
 
   constructor(options: ElementSelectorOptions = {}) {
     this.throttleMs = options.throttleMs ?? 16;
@@ -49,9 +50,7 @@ export class ElementSelector {
    * 检查元素是否为交互元素
    */
   isInteractiveElement(el: Element): boolean {
-    return this.interactiveSelectors.some(
-      (sel) => el.matches(sel) || el.closest(sel) !== null
-    );
+    return this.interactiveSelectors.some((sel) => el.matches(sel) || el.closest(sel) !== null);
   }
 
   /**
@@ -125,18 +124,23 @@ export class ElementSelector {
 
   /**
    * 开始监听鼠标移动
+   * @param onSelect 选中的回调函数，允许后续调用 start() 时更新
    */
   start(onSelect: (block: SelectedBlock) => void): void {
+    this.onSelectCallback = onSelect;
+
     if (this.boundHandler) return;
 
     const handler = (e: MouseEvent) => {
+      if (!this.onSelectCallback) return;
+
       const now = Date.now();
       if (now - this.lastFireTime < this.throttleMs) return;
       this.lastFireTime = now;
 
       const selected = this.getElementAtPoint(e.clientX, e.clientY);
       if (selected) {
-        onSelect(selected);
+        this.onSelectCallback(selected);
       }
     };
 

@@ -301,5 +301,46 @@ describe('ElementSelector', () => {
       // Should only be called once
       expect(addSpy).toHaveBeenCalledTimes(1);
     });
+
+    it('should update callback on repeated start() calls', () => {
+      const selector = new ElementSelector();
+      const callback1 = vi.fn();
+      const callback2 = vi.fn();
+
+      // Create a mock element with proper mocks
+      const mockElement = document.createElement('p');
+      mockElement.textContent = 'This is a paragraph with enough text to pass minTextLength';
+      document.body.appendChild(mockElement);
+
+      document.elementFromPoint = vi.fn().mockReturnValue(mockElement);
+      vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+        display: 'block',
+        visibility: 'visible',
+        opacity: '1',
+        pointerEvents: 'auto',
+      } as CSSStyleDeclaration);
+      vi.spyOn(mockElement, 'getBoundingClientRect').mockReturnValue({
+        width: 200,
+        height: 60,
+        top: 10,
+        left: 20,
+        bottom: 70,
+        right: 220,
+        x: 20,
+        y: 10,
+        toJSON: () => ({}),
+      } as DOMRect);
+
+      selector.start(callback1);
+      selector.start(callback2);
+
+      // Dispatch a mousemove event to trigger the handler
+      const event = new MouseEvent('mousemove', { clientX: 100, clientY: 100 });
+      document.dispatchEvent(event);
+
+      // Only callback2 should be called (the latest one)
+      expect(callback2).toHaveBeenCalled();
+      expect(callback1).not.toHaveBeenCalled();
+    });
   });
 });
