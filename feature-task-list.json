@@ -6,7 +6,7 @@
     {
       "id": "T001",
       "description": "项目工程化配置：配置 Vitest 测试框架、ESLint、Prettier，建立 CI/CD 基础",
-      "status": "pending",
+      "status": "passed",
       "priority": "high",
       "dependencies": []
     },

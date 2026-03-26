@@ -129,8 +129,7 @@ src/
 
 ## 6. 开发流程
 
-1. 从 `feature-task-list.json` 领取任务
+1. 从 `feature-task-list.json` 领取任务,并创建git branch
 2. 使用 `superpowers` 工作流进行任务开发, 完成后更新任务状态为 `passed`
 3. 在 `docs/progress-log/progress-entries/` 添加进度记录
-4. 在 `docs/problem-solved/problem-entries/` 记录技术难点（如有）
-5. 提交时关联相关 Feature/Issue
+4. 在 `docs/problem-solved/problem-entries/` 记录碰到的问题与解决方案（如有）
