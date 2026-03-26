@@ -20,14 +20,14 @@
     {
       "id": "T003",
       "description": "Alt 键高亮反馈：按住 Alt 时给命中元素添加半透明 background-color 视觉反馈",
-      "status": "pending",
+      "status": "passed",
       "priority": "medium",
       "dependencies": ["T002"]
     },
     {
       "id": "T004",
       "description": "Shadow DOM 笔记卡片：实现 insertAdjacentElement 注入、attachShadow 样式隔离、卡片基础 UI 结构",
-      "status": "pending",
+      "status": "passed",
       "priority": "high",
       "dependencies": ["T002"]
     },

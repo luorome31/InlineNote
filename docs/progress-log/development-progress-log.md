@@ -41,8 +41,8 @@ progress-{YYYY-MM-DD}-{short-slug}.md
 | ---- | ---------------------- | ------- | ---------- | ---------------------------------------------------- | ------- |
 | T001 | 项目工程化配置         | passed  | 2026-03-26 | 基于模板初始化项目时，第一步应补充测试框架和文档体系 | cfe9c5e |
 | T002 | Content Script 骨架    | passed  | 2026-03-26 | 模块边界清晰利于测试驱动开发                         | 7a12e50 |
-| T003 | Alt 键高亮反馈         | pending | -          | -                                                    | -       |
-| T004 | Shadow DOM 笔记卡片    | pending | -          | -                                                    | -       |
+| T003 | Alt 键高亮反馈         | passed  | 2026-03-26 | Shadow DOM 隔离样式避免污染宿主网页                  | 9fb7932 |
+| T004 | Shadow DOM 笔记卡片    | passed  | 2026-03-26 | insertAdjacentElement 定位比固定偏移更稳定           | 8279297 |
 | T005 | Background Worker 骨架 | pending | -          | -                                                    | -       |
 | T006 | LLM API 通信           | pending | -          | -                                                    | -       |
 | T007 | 流式响应处理           | pending | -          | -                                                    | -       |
