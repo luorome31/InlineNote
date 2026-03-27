@@ -13,6 +13,7 @@
     "build:firefox": "vite build --config vite.config.firefox.ts",
     "dev": "nodemon --config nodemon.chrome.json",
     "dev:chrome": "nodemon --config nodemon.chrome.json",
+    "dev:chrome:local": "nodemon --config nodemon.chrome.local.json",
     "dev:firefox": "nodemon --config nodemon.firefox.json",
     "test": "vitest",
     "test:ui": "vitest --ui",
