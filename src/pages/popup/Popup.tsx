@@ -73,7 +73,7 @@ export default function Popup() {
           modal.unmount();
         },
         onCancel: () => modal.unmount(),
-      });
+      }, 'light');
       modal.mount();
     });
   };

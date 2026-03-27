@@ -1,6 +1,12 @@
 // src/pages/content/components/ExportPreviewModal.tsx
 
+import { marked } from 'marked';
 import type { NoteData } from '../../background/messageTypes';
+
+// Configure marked
+marked.setOptions({
+  breaks: true,
+});
 
 export interface ExportPreviewModalOptions {
   notes: NoteData[];
@@ -237,8 +243,12 @@ export class ExportPreviewModal {
 
         const response = document.createElement('div');
         response.className = 'note-response';
-        response.textContent =
-          note.aiResponse.length > 200 ? note.aiResponse.slice(0, 200) + '...' : note.aiResponse;
+        // Render markdown with truncation check
+        const truncatedResponse = note.aiResponse.length > 200
+          ? note.aiResponse.slice(0, 200) + '...'
+          : note.aiResponse;
+        const html = marked.parse(truncatedResponse) as string;
+        response.innerHTML = this.sanitizeHtml(html);
 
         item.appendChild(original);
         item.appendChild(response);
@@ -271,5 +281,22 @@ export class ExportPreviewModal {
 
     this.shadow.appendChild(style);
     this.shadow.appendChild(overlay);
+  }
+
+  private sanitizeHtml(html: string): string {
+    let sanitized = html;
+    // Remove script tags
+    sanitized = sanitized.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+    // Remove event handlers
+    sanitized = sanitized.replace(/\s*on\w+="[^"]*"/gi, '');
+    sanitized = sanitized.replace(/\s*on\w+='[^']*'/gi, '');
+    // Remove dangerous URLs
+    sanitized = sanitized.replace(/href\s*=\s*["']javascript:[^"']*["']/gi, 'href="#"');
+    sanitized = sanitized.replace(/src\s*=\s*["']javascript:[^"']*["']/gi, 'src=""');
+    // Remove dangerous tags
+    sanitized = sanitized.replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi, '');
+    sanitized = sanitized.replace(/<object[^>]*>[\s\S]*?<\/object>/gi, '');
+    sanitized = sanitized.replace(/<form[^>]*>[\s\S]*?<\/form>/gi, '');
+    return sanitized;
   }
 }
