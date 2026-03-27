@@ -62,7 +62,7 @@
     {
       "id": "T010",
       "description": "卡片交互功能：折叠/展开下拉、原文引用区、AI 回答区 Markdown 渲染、删除按钮",
-      "status": "pending",
+      "status": "passed",
       "priority": "high",
       "dependencies": ["T004"]
     },
