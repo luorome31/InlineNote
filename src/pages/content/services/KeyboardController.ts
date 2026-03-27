@@ -1,7 +1,5 @@
 // src/pages/content/services/KeyboardController.ts
 
-import type { ShortcutConfig } from '../types/shortcut.types';
-
 export interface KeyboardControllerOptions {
   onEscape: () => void;
   onExportShortcut: () => void;

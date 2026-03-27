@@ -1,7 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { ElementSelector } from './services/ElementSelector';
 import { HighlightController } from './services/HighlightController';
 import { NoteCard } from './services/NoteCard';
