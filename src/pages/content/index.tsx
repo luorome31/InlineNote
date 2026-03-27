@@ -182,7 +182,7 @@ chrome.runtime.onMessage.addListener(
 
     // Handle GET_NOTES from Popup
     if (message.type === 'GET_NOTES' && message.direction === 'to-content') {
-      console.log('[ContentScript] GET_NOTES - returning', currentPageNotes.length, 'notes');
+      console.log('[ContentScript] GET_NOTES - currentPageNotes:', JSON.stringify(currentPageNotes));
       sendResponse({ notes: currentPageNotes });
       return true;
     }
@@ -194,14 +194,19 @@ chrome.runtime.onMessage.addListener(
       console.log('[ContentScript] STREAM_END');
       // Capture the completed note BEFORE finalize (which clears _aiBuffer)
       if (noteCard) {
+        const originalText = noteCard.getOriginalText();
+        const aiResponse = noteCard.getAIResponse();
+        console.log('[ContentScript] STREAM_END - originalText:', originalText.slice(0, 50), 'aiResponse:', aiResponse.slice(0, 50));
         const noteData: NoteData = {
           id: `note-${Date.now()}`,
-          originalText: noteCard.getOriginalText(),
-          aiResponse: noteCard.getAIResponse(),
+          originalText,
+          aiResponse,
           createdAt: Date.now(),
         };
         // Avoid duplicates
-        if (!currentPageNotes.some((n) => n.originalText === noteData.originalText)) {
+        const isDuplicate = currentPageNotes.some((n) => n.originalText === noteData.originalText);
+        console.log('[ContentScript] Is duplicate?', isDuplicate);
+        if (!isDuplicate) {
           currentPageNotes.push(noteData);
           console.log('[ContentScript] Stored note, total notes:', currentPageNotes.length);
         }

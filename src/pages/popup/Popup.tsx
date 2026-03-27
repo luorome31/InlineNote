@@ -24,17 +24,25 @@ export default function Popup() {
 
     // Get current tab notes
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      console.log('[Popup] Query tabs result:', tabs[0]?.id, tabs[0]?.url);
       if (tabs[0]?.id) {
-        chrome.tabs.sendMessage(tabs[0].id, { type: 'GET_NOTES' }, (response) => {
+        console.log('[Popup] Sending GET_NOTES to tab:', tabs[0].id);
+        chrome.tabs.sendMessage(tabs[0].id, { type: 'GET_NOTES', direction: 'to-content' }, (response) => {
+          console.log('[Popup] Received response:', response);
+          console.log('[Popup] chrome.runtime.lastError:', chrome.runtime.lastError?.message);
           // Handle chrome.runtime.lastError when content script doesn't respond
           if (chrome.runtime.lastError) {
             console.log('[Popup] No response from content script:', chrome.runtime.lastError.message);
           } else if (response?.notes) {
+            console.log('[Popup] Found', response.notes.length, 'notes');
             setNotes(response.notes);
+          } else {
+            console.log('[Popup] No notes in response or response is undefined');
           }
           setLoading(false);
         });
       } else {
+        console.log('[Popup] No active tab found');
         setLoading(false);
       }
     });
