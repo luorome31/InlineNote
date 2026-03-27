@@ -173,11 +173,16 @@ export function createExportModalWindow(options: ExportModalOptions): void {
         </div>
       </div>
       <script>
-        document.getElementById('closeBtn').addEventListener('click', () => window.close());
-        document.getElementById('cancelBtn').addEventListener('click', () => window.close());
-        document.getElementById('confirmBtn').addEventListener('click', () => {
-          window.opener?.postMessage({ type: 'EXPORT_CONFIRM' }, '*');
-          window.close();
+        document.addEventListener('DOMContentLoaded', function() {
+          var closeBtn = document.getElementById('closeBtn');
+          var cancelBtn = document.getElementById('cancelBtn');
+          var confirmBtn = document.getElementById('confirmBtn');
+          if (closeBtn) closeBtn.addEventListener('click', function() { window.close(); });
+          if (cancelBtn) cancelBtn.addEventListener('click', function() { window.close(); });
+          if (confirmBtn) confirmBtn.addEventListener('click', function() {
+            if (window.opener) window.opener.postMessage({ type: 'EXPORT_CONFIRM' }, '*');
+            window.close();
+          });
         });
       </script>
     </body>
