@@ -53,18 +53,11 @@
       "dependencies": ["T006"]
     },
     {
-      "id": "T008",
-      "description": "笔记数据模型：定义 NoteData 接口、实现 URL 维度扁平化存储结构",
+      "id": "T014",
+      "description": "快捷键体系：定义 Alt+N 创建笔记、Escape 取消、Ctrl+S 导出当前页",
       "status": "pending",
       "priority": "high",
-      "dependencies": ["T004", "T005"]
-    },
-    {
-      "id": "T009",
-      "description": "数据持久化：使用 chrome.storage.local 读写笔记、实现 IndexedDB 备份方案",
-      "status": "pending",
-      "priority": "high",
-      "dependencies": ["T008"]
+      "dependencies": ["T002", "T004"]
     },
     {
       "id": "T010",
@@ -77,36 +70,43 @@
       "id": "T011",
       "description": "Popup UI：实现当前页笔记概览列表、一键导出 Markdown 文件",
       "status": "pending",
-      "priority": "medium",
-      "dependencies": ["T009", "T010"]
+      "priority": "high",
+      "dependencies": ["T010", "T014"]
     },
     {
       "id": "T012",
-      "description": "Options UI：API Key 设置、自定义 Prompt 模板管理、全局笔记数据导出",
+      "description": "Options UI：API Key 设置、自定义 Prompt 模板管理",
       "status": "pending",
       "priority": "medium",
-      "dependencies": ["T009"]
+      "dependencies": []
     },
     {
       "id": "T013",
-      "description": "Markdown 导出：遍历笔记数组、blockquoute 包裹原文、Blob 下载实现",
+      "description": "Markdown 导出：遍历笔记数组、blockquote 包裹原文、Blob 下载实现",
       "status": "pending",
       "priority": "medium",
-      "dependencies": ["T009"]
-    },
-    {
-      "id": "T014",
-      "description": "快捷键体系：定义 Alt+N 创建笔记、Escape 取消、Ctrl+S 导出当前页",
-      "status": "pending",
-      "priority": "medium",
-      "dependencies": ["T002", "T004"]
+      "dependencies": ["T011"]
     },
     {
       "id": "T015",
-      "description": "错误处理：网络超时重试、API 限流处理、存储配额超限提示",
+      "description": "错误处理：网络超时重试、API 限流处理",
       "status": "pending",
       "priority": "medium",
-      "dependencies": ["T006", "T009"]
+      "dependencies": ["T006"]
+    },
+    {
+      "id": "T008",
+      "description": "笔记数据模型：定义 NoteData 接口、实现 URL 维度扁平化存储结构",
+      "status": "later",
+      "priority": "low",
+      "dependencies": ["T004", "T005"]
+    },
+    {
+      "id": "T009",
+      "description": "数据持久化：使用 chrome.storage.local 读写笔记、实现 IndexedDB 备份方案",
+      "status": "later",
+      "priority": "low",
+      "dependencies": ["T008"]
     },
     {
       "id": "T016",
