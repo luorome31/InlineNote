@@ -69,14 +69,14 @@
     {
       "id": "T011",
       "description": "Popup UI：实现当前页笔记概览列表、一键导出 Markdown 文件",
-      "status": "pending",
+      "status": "passed",
       "priority": "high",
       "dependencies": ["T010", "T014"]
     },
     {
       "id": "T012",
       "description": "Options UI：API Key 设置、自定义 Prompt 模板管理",
-      "status": "pending",
+      "status": "passed",
       "priority": "medium",
       "dependencies": []
     },
