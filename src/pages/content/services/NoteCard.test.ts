@@ -200,7 +200,7 @@ describe('NoteCard', () => {
     expect(cardBody.offsetHeight).toBe(0); // Verify it's actually hidden
   });
 
-  it('should add .collapsed class to host element when collapsed', () => {
+  it('should add .collapsed class to note-card when collapsed', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
       originalText: 'Test text',
@@ -208,14 +208,14 @@ describe('NoteCard', () => {
     });
     card.mount();
 
-    const host = target.nextElementSibling as HTMLElement;
-    expect(host.classList.contains('collapsed')).toBe(false);
+    const noteCard = card.getShadowRoot()?.querySelector('.note-card') as HTMLElement;
+    expect(noteCard.classList.contains('collapsed')).toBe(false);
 
     card.toggleCollapse();
-    expect(host.classList.contains('collapsed')).toBe(true);
+    expect(noteCard.classList.contains('collapsed')).toBe(true);
 
     card.toggleCollapse();
-    expect(host.classList.contains('collapsed')).toBe(false);
+    expect(noteCard.classList.contains('collapsed')).toBe(false);
   });
 
   it('should not affect other cards when one is collapsed', () => {
