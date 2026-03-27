@@ -8,6 +8,15 @@ afterEach(() => {
   cleanup();
 });
 
+const portMock = {
+  postMessage: vi.fn(),
+  onMessage: {
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  },
+  disconnect: vi.fn(),
+};
+
 const chromeMock = {
   runtime: {
     id: 'test-extension-id',
@@ -16,6 +25,11 @@ const chromeMock = {
       addListener: vi.fn(),
       removeListener: vi.fn(),
     },
+    onConnect: {
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    },
+    connect: vi.fn().mockReturnValue(portMock),
   },
   storage: {
     local: {
@@ -37,3 +51,16 @@ Object.defineProperty(globalThis, 'chrome', {
   writable: true,
   configurable: true,
 });
+
+// Global type augmentation for portMock
+interface PortMock {
+  postMessage: ReturnType<typeof vi.fn>;
+  onMessage: { addListener: ReturnType<typeof vi.fn>; removeListener: ReturnType<typeof vi.fn> };
+  disconnect: ReturnType<typeof vi.fn>;
+}
+
+declare global {
+  var portMock: PortMock;
+}
+
+globalThis.portMock = portMock;

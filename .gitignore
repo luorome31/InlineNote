@@ -394,3 +394,4 @@ public/manifest.json
 # worktrees
 .worktrees/
 worktrees/
+src/pages/background/config.local.ts

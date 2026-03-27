@@ -35,6 +35,7 @@ problem-{YYYY-MM-DD}-{short-slug}.md
 | # | 日期 | 问题简述 | 经验 | Commit |
 |---|------|----------|------|--------|
 | 1 | 2026-03-26 | 项目模板初始化缺少测试框架 | Chrome Extension MV3 项目应从一开始配置测试框架 | cfe9c5e |
+| 2 | 2026-03-27 | Port 与 sendMessage 通信方式混用 | Content Script 与 Background 通信方式必须统一，不能混用 Port 和 sendMessage | - |
 
 ---
 

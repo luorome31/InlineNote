@@ -84,6 +84,15 @@ export class NoteCard {
         min-height: 60px;
         color: #d0d0d0;
       }
+      .ai-response.completed {
+        opacity: 1;
+      }
+      .ai-response.error {
+        color: #ff6b6b;
+        background: rgba(255, 107, 107, 0.1);
+        border-radius: 4px;
+        padding: 8px;
+      }
     `;
 
     const card = document.createElement('div');
@@ -159,5 +168,45 @@ export class NoteCard {
 
   getShadowRoot(): ShadowRoot | null {
     return this.shadow;
+  }
+
+  /**
+   * 追加 AI 回复文本（打字机效果）
+   */
+  appendAIResponse(chunk: string): void {
+    if (!this.shadow) return;
+    const aiResponse = this.shadow.querySelector('.ai-response');
+    if (aiResponse) {
+      // 检查是否是占位符文本，如果是则替换（首chunk），否则追加
+      const PLACEHOLDER = '等待 AI 回复...';
+      if (aiResponse.textContent === PLACEHOLDER) {
+        aiResponse.textContent = chunk;
+      } else {
+        aiResponse.textContent = (aiResponse.textContent || '') + chunk;
+      }
+    }
+  }
+
+  /**
+   * 标记 AI 回复完成
+   */
+  finalizeAIResponse(): void {
+    if (!this.shadow) return;
+    const aiResponse = this.shadow.querySelector('.ai-response');
+    if (aiResponse) {
+      aiResponse.classList.add('completed');
+    }
+  }
+
+  /**
+   * 显示错误信息
+   */
+  showError(message: string): void {
+    if (!this.shadow) return;
+    const aiResponse = this.shadow.querySelector('.ai-response');
+    if (aiResponse) {
+      aiResponse.classList.add('error');
+      aiResponse.textContent = `错误: ${message}`;
+    }
   }
 }
