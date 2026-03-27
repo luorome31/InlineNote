@@ -101,6 +101,12 @@ export class NoteCard {
         background: rgba(0, 0, 0, 0.06); padding: 8px; border-radius: 4px; overflow-x: auto; font-size: 12px;
       }
       .note-card.collapsed .card-body { display: none; }
+      .ai-response br { display: none; }
+      .ai-response:empty::after { content: ''; }
+      /* Hide thinking tags but keep content accessible */
+      .ai-response think, .ai-response Cognition {
+        display: none;
+      }
     `;
 
     const card = document.createElement('div');
