@@ -8,6 +8,7 @@ export class NoteCard {
   private options: NoteCardOptions;
   private host: HTMLDivElement | null = null;
   private shadow: ShadowRoot | null = null;
+  private _collapsed: boolean = false;
 
   constructor(options: NoteCardOptions) {
     this.options = options;
@@ -35,12 +36,13 @@ export class NoteCard {
       .note-card {
         font-family: system-ui, -apple-system, sans-serif;
         font-size: 14px;
-        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-        color: #e0e0e0;
-        border-radius: 12px;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        background: transparent;
+        color: #333;
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        border-radius: 8px;
+        box-shadow: none;
         min-width: 320px;
-        max-width: 480px;
+        max-width: 420px;
         overflow: hidden;
         margin-top: 8px;
       }
@@ -48,51 +50,57 @@ export class NoteCard {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 12px 16px;
-        background: rgba(255, 255, 255, 0.05);
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        padding: 4px 8px;
+        min-height: 28px;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.08);
       }
-      .logo {
-        font-weight: 600;
-        color: #ffd700;
-      }
+      .toggle-btn,
       .close-btn {
         background: none;
         border: none;
-        color: #888;
-        font-size: 20px;
+        color: #bbb;
+        font-size: 14px;
         cursor: pointer;
-        padding: 0 4px;
+        padding: 4px 8px;
+        border-radius: 4px;
+        transition: color 150ms, background 150ms;
+        line-height: 1;
       }
+      .toggle-btn:hover,
       .close-btn:hover {
-        color: #fff;
-      }
-      .original-text {
-        margin: 12px 16px;
-        padding: 12px;
-        background: rgba(255, 255, 255, 0.05);
-        border-left: 3px solid #ffd700;
-        border-radius: 0 8px 8px 0;
-        font-style: italic;
-        color: #b0b0b0;
+        color: #666;
+        background: rgba(0, 0, 0, 0.06);
       }
       .ai-response {
-        margin: 0 16px 12px;
-        padding: 16px;
-        background: rgba(255, 255, 255, 0.03);
-        border-radius: 8px;
-        min-height: 60px;
-        color: #d0d0d0;
+        margin: 0;
+        padding: 12px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #333;
       }
-      .ai-response.completed {
-        opacity: 1;
+      .ai-response.loading::after {
+        content: '○ ○ ○';
+        display: inline-block;
+        animation: loading-dots 1.4s infinite;
+        color: #999;
+        margin-left: 8px;
       }
-      .ai-response.error {
-        color: #ff6b6b;
-        background: rgba(255, 107, 107, 0.1);
-        border-radius: 4px;
-        padding: 8px;
+      @keyframes loading-dots {
+        0%, 20% { content: '○ ○ ○'; }
+        50% { content: '● ○ ○'; }
+        70% { content: '○ ● ○'; }
       }
+      .ai-response h1, .ai-response h2, .ai-response h3 {
+        font-size: 14px; font-weight: 600; margin: 8px 0 4px;
+      }
+      .ai-response p { margin: 4px 0; }
+      .ai-response code {
+        background: rgba(0, 0, 0, 0.06); padding: 1px 4px; border-radius: 3px; font-size: 13px;
+      }
+      .ai-response pre {
+        background: rgba(0, 0, 0, 0.06); padding: 8px; border-radius: 4px; overflow-x: auto; font-size: 12px;
+      }
+      .note-card.collapsed .card-body { display: none; }
     `;
 
     const card = document.createElement('div');
@@ -101,34 +109,32 @@ export class NoteCard {
     const header = document.createElement('div');
     header.className = 'card-header';
 
-    const logo = document.createElement('span');
-    logo.className = 'logo';
-    logo.textContent = 'InlineNote';
+    const toggleBtn = document.createElement('button');
+    toggleBtn.className = 'toggle-btn';
+    toggleBtn.textContent = '▾';
+    toggleBtn.setAttribute('aria-label', 'Toggle collapse');
+    toggleBtn.addEventListener('click', () => {
+      this.toggleCollapse();
+    });
 
     const closeBtn = document.createElement('button');
     closeBtn.className = 'close-btn';
-    closeBtn.textContent = '×';
+    closeBtn.textContent = '✕';
     closeBtn.setAttribute('aria-label', 'Close note');
     closeBtn.addEventListener('click', () => {
       this.options.onClose?.();
       this.unmount();
     });
 
-    header.appendChild(logo);
+    header.appendChild(toggleBtn);
     header.appendChild(closeBtn);
 
     const body = document.createElement('div');
     body.className = 'card-body';
 
-    const originalText = document.createElement('blockquote');
-    originalText.className = 'original-text';
-    originalText.textContent = this.options.originalText;
-
     const aiResponse = document.createElement('div');
-    aiResponse.className = 'ai-response';
-    aiResponse.textContent = '等待 AI 回复...';
+    aiResponse.className = 'ai-response loading';
 
-    body.appendChild(originalText);
     body.appendChild(aiResponse);
 
     card.appendChild(header);
@@ -144,6 +150,24 @@ export class NoteCard {
       this.host = null;
       this.shadow = null;
     }
+  }
+
+  toggleCollapse(): void {
+    if (!this.host) return;
+    this._collapsed = !this._collapsed;
+    if (this._collapsed) {
+      this.host.classList.add('collapsed');
+    } else {
+      this.host.classList.remove('collapsed');
+    }
+    const toggleBtn = this.shadow?.querySelector('.toggle-btn');
+    if (toggleBtn) {
+      toggleBtn.textContent = this._collapsed ? '▴' : '▾';
+    }
+  }
+
+  isCollapsed(): boolean {
+    return this._collapsed;
   }
 
   updateAIResponse(html: string): void {
@@ -177,13 +201,7 @@ export class NoteCard {
     if (!this.shadow) return;
     const aiResponse = this.shadow.querySelector('.ai-response');
     if (aiResponse) {
-      // 检查是否是占位符文本，如果是则替换（首chunk），否则追加
-      const PLACEHOLDER = '等待 AI 回复...';
-      if (aiResponse.textContent === PLACEHOLDER) {
-        aiResponse.textContent = chunk;
-      } else {
-        aiResponse.textContent = (aiResponse.textContent || '') + chunk;
-      }
+      aiResponse.textContent = (aiResponse.textContent || '') + chunk;
     }
   }
 
@@ -194,6 +212,7 @@ export class NoteCard {
     if (!this.shadow) return;
     const aiResponse = this.shadow.querySelector('.ai-response');
     if (aiResponse) {
+      aiResponse.classList.remove('loading');
       aiResponse.classList.add('completed');
     }
   }
