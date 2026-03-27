@@ -73,6 +73,50 @@ describe('NoteCard', () => {
     expect(aiResponse?.innerHTML).toBe('<p>AI 的回复内容</p>');
   });
 
+  it('should append AI response text', () => {
+    const target = document.querySelector('#test-target') as HTMLElement;
+    const card = new NoteCard({
+      originalText: 'Test text',
+      targetElement: target,
+    });
+
+    card.mount();
+    card.appendAIResponse('Hello ');
+    card.appendAIResponse('World');
+
+    const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
+    expect(aiResponse?.textContent).toBe('等待 AI 回复...Hello World');
+  });
+
+  it('should finalize AI response with completed class', () => {
+    const target = document.querySelector('#test-target') as HTMLElement;
+    const card = new NoteCard({
+      originalText: 'Test text',
+      targetElement: target,
+    });
+
+    card.mount();
+    card.finalizeAIResponse();
+
+    const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
+    expect(aiResponse?.classList.contains('completed')).toBe(true);
+  });
+
+  it('should show error message with error class', () => {
+    const target = document.querySelector('#test-target') as HTMLElement;
+    const card = new NoteCard({
+      originalText: 'Test text',
+      targetElement: target,
+    });
+
+    card.mount();
+    card.showError('Something went wrong');
+
+    const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
+    expect(aiResponse?.textContent).toBe('错误: Something went wrong');
+    expect(aiResponse?.classList.contains('error')).toBe(true);
+  });
+
   it('should handle multiple cards on same page', () => {
     const target1 = document.querySelector('#test-target') as HTMLElement;
     const target2 = document.createElement('div');

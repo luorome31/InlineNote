@@ -9,6 +9,8 @@ import type { SelectedBlock } from './types/content.types';
 
 let noteCard: NoteCard | null = null;
 
+// Note: Singleton behavior - creating a new NoteCard orphans the previous one.
+// For MVP, this is acceptable as the user selects a new block to analyze.
 function createNoteCard(targetElement: HTMLElement, originalText: string) {
   noteCard = new NoteCard({
     originalText,
@@ -20,8 +22,26 @@ function createNoteCard(targetElement: HTMLElement, originalText: string) {
   noteCard.mount();
 }
 
+// Message types from Background (defined locally since content script can't import from background)
+interface StreamChunk {
+  type: 'STREAM_CHUNK';
+  direction: 'to-content';
+  payload: { chunk: string };
+}
+interface StreamEnd {
+  type: 'STREAM_END';
+  direction: 'to-content';
+  payload: { fullResponse: string };
+}
+interface ErrorMsg {
+  type: 'ERROR';
+  direction: 'to-content';
+  payload: { code: string; message: string };
+}
+type ContentMessage = StreamChunk | StreamEnd | ErrorMsg;
+
 // Listen for messages from Background
-chrome.runtime.onMessage.addListener((message: any, _sender, _sendResponse) => {
+chrome.runtime.onMessage.addListener((message: ContentMessage, _sender, _sendResponse) => {
   if (message.type === 'STREAM_CHUNK') {
     noteCard?.appendAIResponse(message.payload.chunk);
   } else if (message.type === 'STREAM_END') {

@@ -84,6 +84,15 @@ export class NoteCard {
         min-height: 60px;
         color: #d0d0d0;
       }
+      .ai-response.completed {
+        opacity: 1;
+      }
+      .ai-response.error {
+        color: #ff6b6b;
+        background: rgba(255, 107, 107, 0.1);
+        border-radius: 4px;
+        padding: 8px;
+      }
     `;
 
     const card = document.createElement('div');
