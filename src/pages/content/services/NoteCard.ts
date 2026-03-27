@@ -1,3 +1,10 @@
+import { marked } from 'marked';
+
+// Configure marked
+marked.setOptions({
+  breaks: true, // Convert line breaks to <br>
+});
+
 export interface NoteCardOptions {
   originalText: string;
   targetElement: HTMLElement;
@@ -9,6 +16,7 @@ export class NoteCard {
   private host: HTMLDivElement | null = null;
   private shadow: ShadowRoot | null = null;
   private _collapsed: boolean = false;
+  private _aiBuffer: string = ''; // Buffer to accumulate markdown text
 
   constructor(options: NoteCardOptions) {
     this.options = options;
@@ -102,10 +110,6 @@ export class NoteCard {
       }
       .note-card.collapsed .card-body { display: none; }
       .ai-response:empty::after { content: ''; }
-      /* Hide thinking tags but keep content accessible */
-      .ai-response think, .ai-response Cognition {
-        display: none;
-      }
     `;
 
     const card = document.createElement('div');
@@ -178,13 +182,14 @@ export class NoteCard {
     return this._collapsed;
   }
 
-  updateAIResponse(html: string): void {
+  updateAIResponse(markdown: string): void {
     if (!this.shadow) return;
     const aiResponse = this.shadow.querySelector('.ai-response');
     if (aiResponse) {
-      // Sanitize HTML: remove script tags and event handlers to prevent XSS
-      const sanitized = this.sanitizeHtml(html);
-      aiResponse.innerHTML = sanitized;
+      // Parse markdown to HTML
+      this._aiBuffer = markdown;
+      const html = marked.parse(markdown) as string;
+      aiResponse.innerHTML = this.sanitizeHtml(html);
     }
   }
 
@@ -195,6 +200,9 @@ export class NoteCard {
     sanitized = sanitized.replace(/\s*on\w+="[^"]*"/gi, '');
     sanitized = sanitized.replace(/\s*on\w+='[^']*'/gi, '');
     sanitized = sanitized.replace(/\s*on\w+=\{[^}]*\}/gi, '');
+    // Remove think tags but keep their content
+    sanitized = sanitized.replace(/<think[^>]*>([\s\S]*?)<\/think>/gi, '$1');
+    sanitized = sanitized.replace(/<cognition[^>]*>([\s\S]*?)<\/cognition>/gi, '$1');
     return sanitized;
   }
 
@@ -203,13 +211,17 @@ export class NoteCard {
   }
 
   /**
-   * 追加 AI 回复文本（打字机效果）
+   * 追加 AI 回复文本（markdown 渲染）
    */
   appendAIResponse(chunk: string): void {
     if (!this.shadow) return;
     const aiResponse = this.shadow.querySelector('.ai-response');
     if (aiResponse) {
-      aiResponse.textContent = (aiResponse.textContent || '') + chunk;
+      // Accumulate text in buffer
+      this._aiBuffer += chunk;
+      // Parse markdown to HTML and render
+      const html = marked.parse(this._aiBuffer) as string;
+      aiResponse.innerHTML = this.sanitizeHtml(html);
     }
   }
 
@@ -222,6 +234,8 @@ export class NoteCard {
     if (aiResponse) {
       aiResponse.classList.remove('loading');
       aiResponse.classList.add('completed');
+      // Clear the buffer since rendering is complete
+      this._aiBuffer = '';
     }
   }
 

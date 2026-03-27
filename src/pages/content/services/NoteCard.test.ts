@@ -70,7 +70,7 @@ describe('NoteCard', () => {
     card.updateAIResponse('AI response content');
 
     const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
-    expect(aiResponse?.textContent).toBe('AI response content');
+    expect(aiResponse?.textContent).toBe('AI response content\n');
   });
 
   it('should append AI response text', () => {
@@ -86,7 +86,7 @@ describe('NoteCard', () => {
     card.appendAIResponse('World');
 
     const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
-    expect(aiResponse?.textContent).toBe('Hello World');
+    expect(aiResponse?.textContent).toBe('Hello World\n');
   });
 
   it('should finalize AI response with completed class', () => {
