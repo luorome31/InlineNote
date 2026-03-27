@@ -123,6 +123,11 @@ function createNoteCard(targetElement: HTMLElement, originalText: string, pageUr
     originalText,
     targetElement,
     onClose: () => {
+      // Remove note from currentPageNotes when closed
+      currentPageNotes = currentPageNotes.filter(n => n.originalText !== originalText);
+      console.log('[ContentScript] Note closed, remaining notes:', currentPageNotes.length);
+      // Notify popup about note count change
+      chrome.runtime.sendMessage({ type: 'NOTES_UPDATED', notes: currentPageNotes }).catch(() => {});
       // Only null if this specific instance is still the current noteCard
       // (not if a newer card has replaced it)
       if (noteCard === noteCardInstance) {

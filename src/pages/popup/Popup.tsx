@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import '@pages/popup/popup.css';
-import { ExportPreviewModal } from '@pages/content/components/ExportPreviewModal';
 import type { NoteData } from '@pages/background/messageTypes';
 import type { PromptTemplate, StorageSchema } from '@pages/background/storage.types';
 import { PROVIDERS, DEFAULT_PROMPTS } from '@pages/background/storage.types';
@@ -46,6 +45,16 @@ export default function Popup() {
         setLoading(false);
       }
     });
+
+    // Listen for notes updated from content script
+    const handleMessage = (message: { type: string; notes?: NoteData[] }) => {
+      if (message.type === 'NOTES_UPDATED' && message.notes) {
+        console.log('[Popup] Received NOTES_UPDATED:', message.notes.length, 'notes');
+        setNotes(message.notes);
+      }
+    };
+    chrome.runtime.onMessage.addListener(handleMessage);
+    return () => chrome.runtime.onMessage.removeListener(handleMessage);
   }, []);
 
   const handleProviderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -64,17 +73,7 @@ export default function Popup() {
     if (notes.length === 0) return;
 
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      const modal = new ExportPreviewModal({
-        notes,
-        pageUrl: tabs[0]?.url || '',
-        pageTitle: tabs[0]?.title || 'Notes',
-        onConfirm: () => {
-          downloadMarkdown(notes, tabs[0]?.title || 'notes');
-          modal.unmount();
-        },
-        onCancel: () => modal.unmount(),
-      }, 'light');
-      modal.mount();
+      downloadMarkdown(notes, tabs[0]?.title || 'notes');
     });
   };
 
