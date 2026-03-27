@@ -299,7 +299,7 @@ export class NoteCard {
           window.requestAnimationFrame(scheduleRender);
         } else {
           // Fallback for environments without requestAnimationFrame (e.g., jsdom)
-          setTimeout(scheduleRender, 0);
+          window.setTimeout(scheduleRender, 0);
         }
       }
     }
