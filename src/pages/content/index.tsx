@@ -6,8 +6,106 @@ import { ElementSelector } from './services/ElementSelector';
 import { HighlightController } from './services/HighlightController';
 import { NoteCard } from './services/NoteCard';
 import type { SelectedBlock } from './types/content.types';
+import { KeyboardController } from './services/KeyboardController';
+import { ExportPreviewModal } from './components/ExportPreviewModal';
+import type { NoteData } from '../background/messageTypes';
 
 let noteCard: NoteCard | null = null;
+let keyboardController: KeyboardController | null = null;
+let exportModal: ExportPreviewModal | null = null;
+let currentPageNotes: NoteData[] = [];
+
+// Module-level refs for keyboard handler access
+let highlightRef: React.RefObject<HighlightController | null>;
+let selectedBlockRef: React.RefObject<SelectedBlock | null>;
+let setSelectedBlockExternal: ((value: SelectedBlock | null) => void) | null = null;
+
+async function loadPageNotes(): Promise<NoteData[]> {
+  return new Promise((resolve) => {
+    chrome.storage.local.get(['pageNotes'], (result) => {
+      const allNotes = result.pageNotes || {};
+      const pageUrl = window.location.href;
+      const pageData = allNotes[pageUrl];
+      resolve(pageData?.notes || []);
+    });
+  });
+}
+
+function generateMarkdown(notes: NoteData[], pageTitle: string, pageUrl: string): string {
+  const header = `# ${pageTitle}\n\nURL: ${pageUrl}\n\n---\n\n`;
+  const noteContent = notes
+    .map((note) => {
+      const date = new Date(note.createdAt).toLocaleString('zh-CN');
+      return `## 笔记 (${date})\n\n> ${note.originalText}\n\n${note.aiResponse}\n\n---\n`;
+    })
+    .join('\n');
+  return header + noteContent;
+}
+
+function downloadMarkdown(content: string, filename: string): void {
+  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function handleEscape(): void {
+  // 关闭卡片
+  if (noteCard) {
+    noteCard.unmount();
+    noteCard = null;
+  }
+  // 关闭导出模态框
+  if (exportModal) {
+    exportModal.unmount();
+    exportModal = null;
+  }
+  // 清除高亮
+  highlightRef.current?.clearHighlight();
+  // 清除选中状态
+  selectedBlockRef.current = null;
+  setSelectedBlockExternal?.(null);
+}
+
+async function handleExportShortcut(): Promise<void> {
+  // 如果已打开模态框，先关闭
+  if (exportModal) {
+    exportModal.unmount();
+    exportModal = null;
+    return;
+  }
+
+  // 读取当前页笔记
+  currentPageNotes = await loadPageNotes();
+
+  // 创建导出预览模态框
+  exportModal = new ExportPreviewModal({
+    notes: currentPageNotes,
+    pageUrl: window.location.href,
+    pageTitle: document.title || '无标题页面',
+    onConfirm: () => {
+      const markdown = generateMarkdown(
+        currentPageNotes,
+        document.title || 'InlineNote 导出',
+        window.location.href
+      );
+      const filename = `inlinenote-${Date.now()}.md`;
+      downloadMarkdown(markdown, filename);
+      exportModal?.unmount();
+      exportModal = null;
+    },
+    onCancel: () => {
+      exportModal?.unmount();
+      exportModal = null;
+    },
+  });
+  exportModal.mount();
+}
 
 function createNoteCard(targetElement: HTMLElement, originalText: string, pageUrl: string) {
   const noteCardInstance = new NoteCard({
@@ -88,12 +186,17 @@ const root = createRoot(rootContainer);
 // Demo component to show the selected block info
 function SelectionDisplay() {
   const [selectedBlock, setSelectedBlock] = useState<SelectedBlock | null>(null);
-  const selectedBlockRef = useRef<SelectedBlock | null>(null);
 
   const selectorRef = React.useRef<ElementSelector | null>(null);
-  const highlightRef = React.useRef<HighlightController | null>(null);
 
   React.useEffect(() => {
+    // Initialize module-level refs
+    highlightRef = highlightRef || React.createRef<HighlightController | null>();
+    selectedBlockRef = selectedBlockRef || React.createRef<SelectedBlock | null>();
+
+    // Register setSelectedBlock for keyboard handler access
+    setSelectedBlockExternal = setSelectedBlock;
+
     selectorRef.current = new ElementSelector();
     highlightRef.current = new HighlightController();
 
@@ -106,6 +209,13 @@ function SelectionDisplay() {
     });
 
     highlightRef.current.start();
+
+    // 初始化 KeyboardController
+    keyboardController = new KeyboardController({
+      onEscape: handleEscape,
+      onExportShortcut: handleExportShortcut,
+    });
+    keyboardController.start();
 
     // Create NoteCard on Alt+Click (Alt+N shortcut will be implemented in T014)
     const handleMouseDown = (e: MouseEvent) => {
@@ -124,6 +234,8 @@ function SelectionDisplay() {
       selectorRef.current?.stop();
       highlightRef.current?.dispose();
       document.removeEventListener('mousedown', handleMouseDown);
+      keyboardController?.dispose();
+      keyboardController = null;
     };
   }, []);
 
