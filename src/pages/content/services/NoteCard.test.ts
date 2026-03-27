@@ -67,13 +67,14 @@ describe('NoteCard', () => {
     });
 
     card.mount();
-    card.updateAIResponse('<p>AI 的回复内容</p>');
+    card.updateAIResponse('AI response content');
 
     const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
-    expect(aiResponse?.innerHTML).toBe('<p>AI 的回复内容</p>');
+    // marked adds trailing newline
+    expect(aiResponse?.textContent?.trim()).toBe('AI response content');
   });
 
-  it('should append AI response text', () => {
+  it('should render markdown on finalize after streaming', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
       originalText: 'Test text',
@@ -81,25 +82,31 @@ describe('NoteCard', () => {
     });
 
     card.mount();
-    // First chunk replaces placeholder, subsequent chunks append
-    card.appendAIResponse('Hello ');
-    card.appendAIResponse('World');
-
-    const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
-    expect(aiResponse?.textContent).toBe('Hello World');
-  });
-
-  it('should finalize AI response with completed class', () => {
-    const target = document.querySelector('#test-target') as HTMLElement;
-    const card = new NoteCard({
-      originalText: 'Test text',
-      targetElement: target,
-    });
-
-    card.mount();
+    // Streaming: text is accumulated
+    card.appendAIResponse('**bold**');
     card.finalizeAIResponse();
 
     const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
+    // After finalize, markdown should be rendered to HTML
+    expect(aiResponse?.innerHTML).toContain('<strong>bold</strong>');
+    expect(aiResponse?.classList.contains('completed')).toBe(true);
+    expect(aiResponse?.classList.contains('loading')).toBe(false);
+  });
+
+  it('should render markdown on finalize', () => {
+    const target = document.querySelector('#test-target') as HTMLElement;
+    const card = new NoteCard({
+      originalText: 'Test text',
+      targetElement: target,
+    });
+
+    card.mount();
+    card.appendAIResponse('**bold**');
+    card.finalizeAIResponse();
+
+    const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
+    // After finalize, markdown should be rendered to HTML
+    expect(aiResponse?.innerHTML).toContain('<strong>bold</strong>');
     expect(aiResponse?.classList.contains('completed')).toBe(true);
   });
 
@@ -145,5 +152,121 @@ describe('NoteCard', () => {
 
     card2.unmount();
     expect(document.querySelector('.__inlinenote_card_host')).toBeNull();
+  });
+
+  it('should have toggle button with collapse icon', () => {
+    const target = document.querySelector('#test-target') as HTMLElement;
+    const card = new NoteCard({
+      originalText: 'Test text',
+      targetElement: target,
+    });
+    card.mount();
+
+    const toggleBtn = card.getShadowRoot()?.querySelector('.toggle-btn');
+    expect(toggleBtn?.textContent).toBe('▾');
+  });
+
+  it('should start with isCollapsed() returning false', () => {
+    const target = document.querySelector('#test-target') as HTMLElement;
+    const card = new NoteCard({
+      originalText: 'Test text',
+      targetElement: target,
+    });
+    card.mount();
+
+    expect(card.isCollapsed()).toBe(false);
+  });
+
+  it('should toggle collapse state when toggleCollapse() is called', () => {
+    const target = document.querySelector('#test-target') as HTMLElement;
+    const card = new NoteCard({
+      originalText: 'Test text',
+      targetElement: target,
+    });
+    card.mount();
+
+    card.toggleCollapse();
+    expect(card.isCollapsed()).toBe(true);
+
+    card.toggleCollapse();
+    expect(card.isCollapsed()).toBe(false);
+  });
+
+  it('should hide card body when collapsed', () => {
+    const target = document.querySelector('#test-target') as HTMLElement;
+    const card = new NoteCard({
+      originalText: 'Test text',
+      targetElement: target,
+    });
+    card.mount();
+
+    card.toggleCollapse();
+
+    const noteCard = card.getShadowRoot()?.querySelector('.note-card') as HTMLElement;
+    // Verify collapsed class is on note-card (CSS selector targets it)
+    expect(noteCard.classList.contains('collapsed')).toBe(true);
+  });
+
+  it('should add .collapsed class to note-card when collapsed', () => {
+    const target = document.querySelector('#test-target') as HTMLElement;
+    const card = new NoteCard({
+      originalText: 'Test text',
+      targetElement: target,
+    });
+    card.mount();
+
+    const noteCard = card.getShadowRoot()?.querySelector('.note-card') as HTMLElement;
+    expect(noteCard.classList.contains('collapsed')).toBe(false);
+
+    card.toggleCollapse();
+    expect(noteCard.classList.contains('collapsed')).toBe(true);
+
+    card.toggleCollapse();
+    expect(noteCard.classList.contains('collapsed')).toBe(false);
+  });
+
+  it('should not affect other cards when one is collapsed', () => {
+    const target1 = document.querySelector('#test-target') as HTMLElement;
+    const target2 = document.createElement('div');
+    target2.id = 'test-target-2';
+    document.body.appendChild(target2);
+
+    const card1 = new NoteCard({ originalText: 'First', targetElement: target1 });
+    const card2 = new NoteCard({ originalText: 'Second', targetElement: target2 as HTMLElement });
+
+    card1.mount();
+    card2.mount();
+
+    card1.toggleCollapse();
+
+    expect(card1.isCollapsed()).toBe(true);
+    expect(card2.isCollapsed()).toBe(false); // Should remain unaffected
+
+    // Cleanup
+    card1.unmount();
+    card2.unmount();
+    target2.remove();
+  });
+
+  it('should toggle icon between ▾ and ▴', () => {
+    const target = document.querySelector('#test-target') as HTMLElement;
+    const card = new NoteCard({
+      originalText: 'Test text',
+      targetElement: target,
+    });
+    card.mount();
+
+    const toggleBtn = card.getShadowRoot()?.querySelector('.toggle-btn') as HTMLElement;
+
+    // Initially ▾
+    expect(toggleBtn.textContent).toBe('▾');
+
+    // After collapse
+    card.toggleCollapse();
+    expect(toggleBtn.textContent).toBe('▴');
+
+    // After expand
+    card.toggleCollapse();
+    expect(toggleBtn.textContent).toBe('▾');
   });
 });
