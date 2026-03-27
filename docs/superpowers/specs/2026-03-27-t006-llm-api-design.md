@@ -2,7 +2,7 @@
 
 ## 概述
 
-实现 LLM API 通信（SSE 流式）和打字机渲染效果。Background 解析 SSE 并通过 Port 推送 chunk，Content Script 的 NoteCard 负责打字机效果。
+实现 LLM API 通信（SSE 流式）和打字机渲染效果。Background 解析 SSE 并通过 `chrome.tabs.sendMessage` 推送 chunk，Content Script 的 NoteCard 负责打字机效果。
 
 ## 架构决策
 

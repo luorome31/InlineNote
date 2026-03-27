@@ -9,17 +9,20 @@ import type { SelectedBlock } from './types/content.types';
 
 let noteCard: NoteCard | null = null;
 
-// Note: Singleton behavior - creating a new NoteCard orphans the previous one.
-// For MVP, this is acceptable as the user selects a new block to analyze.
 function createNoteCard(targetElement: HTMLElement, originalText: string, pageUrl: string) {
-  noteCard = new NoteCard({
+  const noteCardInstance = new NoteCard({
     originalText,
     targetElement,
     onClose: () => {
-      noteCard = null;
+      // Only null if this specific instance is still the current noteCard
+      // (not if a newer card has replaced it)
+      if (noteCard === noteCardInstance) {
+        noteCard = null;
+      }
     },
   });
-  noteCard.mount();
+  noteCard = noteCardInstance;
+  noteCardInstance.mount();
 
   // Send PROCESS_TEXT message to Background to trigger LLM request
   console.log('[ContentScript] Sending PROCESS_TEXT request for:', originalText.slice(0, 50));

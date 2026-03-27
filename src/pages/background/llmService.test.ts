@@ -1,5 +1,4 @@
 // src/pages/background/llmService.test.ts
-/* global setTimeout */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { LLMService } from './llmService';
@@ -277,9 +276,9 @@ describe('LLMService', () => {
       });
 
       // Wait for the async operation to complete
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      expect(mockOnEnd).toHaveBeenCalledWith('Hello World');
+      await vi.waitFor(() => {
+        expect(mockOnEnd).toHaveBeenCalledWith('Hello World');
+      });
     });
 
     it('should not call onChunk or onEnd on error', async () => {

@@ -38,6 +38,10 @@ const CHUNK_DELAY_MS = 40;
  * - 打字机延迟推送
  */
 export class LLMService implements LLMServiceInterface {
+  // TODO(T005-xxx): Singleton with shared currentRequest means requests from
+  // different tabs abort each other. For MVP this is acceptable since users
+  // typically work in one tab at a time. Will be addressed with tab-scoped
+  // services in future MV3 architecture review.
   private currentRequest: AbortController | null = null;
 
   request(params: LLMRequestParams): void {
@@ -47,12 +51,14 @@ export class LLMService implements LLMServiceInterface {
     const { text, url, prompt, onChunk, onEnd, onError } = params;
     this.currentRequest = new AbortController();
 
-    console.log('[LLMService] Request started:', {
-      textLength: text.length,
-      url,
-      model: apiConfig.model,
-      baseURL: apiConfig.baseURL,
-    });
+    if (apiConfig.debug) {
+      console.log('[LLMService] Request started:', {
+        textLength: text.length,
+        url,
+        model: apiConfig.model,
+        baseURL: apiConfig.baseURL,
+      });
+    }
 
     // 构建 messages
     const userContent = prompt ? `原文：${text}\n\n${prompt}` : `请简洁地解释以下内容：${text}`;
@@ -84,7 +90,12 @@ export class LLMService implements LLMServiceInterface {
     const controller = this.currentRequest;
     if (!controller) return;
 
-    console.log('[LLMService] Sending fetch request to:', `${apiConfig.baseURL}/chat/completions`);
+    if (apiConfig.debug) {
+      console.log(
+        '[LLMService] Sending fetch request to:',
+        `${apiConfig.baseURL}/chat/completions`
+      );
+    }
 
     try {
       const response = await fetch(`${apiConfig.baseURL}/chat/completions`, {
@@ -117,7 +128,7 @@ export class LLMService implements LLMServiceInterface {
       }
 
       // 解析 SSE 流
-      await this.parseSSestream(response.body, onChunk, onEnd, onError);
+      await this.parseSSestream(response.body, controller.signal, onChunk, onEnd, onError);
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         // 请求被中止，不触发错误
@@ -136,6 +147,7 @@ export class LLMService implements LLMServiceInterface {
 
   private async parseSSestream(
     body: ReadableStream<Uint8Array>,
+    signal: AbortSignal,
     onChunk: (chunk: string) => void,
     onEnd: (fullResponse: string) => void,
     onError: (error: { code: ErrorCode; message: string }) => void
@@ -146,7 +158,9 @@ export class LLMService implements LLMServiceInterface {
     let fullResponse = '';
     let chunkCount = 0;
 
-    console.log('[LLMService] SSE stream started parsing');
+    if (apiConfig.debug) {
+      console.log('[LLMService] SSE stream started parsing');
+    }
 
     try {
       while (true) {
@@ -166,7 +180,7 @@ export class LLMService implements LLMServiceInterface {
             console.log('[LLMService] Parsed message chunk:', chunkCount, msg.slice(0, 50));
           }
           // 打字机延迟
-          await this.delayChunk(msg, onChunk);
+          await this.delayChunk(msg, signal, onChunk);
         }
       }
 
@@ -175,7 +189,7 @@ export class LLMService implements LLMServiceInterface {
       for (const msg of remaining) {
         chunkCount++;
         fullResponse += msg;
-        await this.delayChunk(msg, onChunk);
+        await this.delayChunk(msg, signal, onChunk);
       }
 
       console.log(
@@ -186,6 +200,10 @@ export class LLMService implements LLMServiceInterface {
       );
       onEnd(fullResponse);
     } catch (error) {
+      // AbortError is thrown by reader.read() when request is aborted - silent exit
+      if (error instanceof Error && error.name === 'AbortError') {
+        return;
+      }
       onError({
         code: 'API_ERROR',
         message: `SSE 解析错误: ${error instanceof Error ? error.message : 'Unknown error'}`,
@@ -195,10 +213,20 @@ export class LLMService implements LLMServiceInterface {
 
   /**
    * 延迟推送单个 chunk（打字机效果）
+   * 检查 signal.aborted 以避免在请求被中止后仍推送 chunk
    */
-  private delayChunk(chunk: string, onChunk: (chunk: string) => void): Promise<void> {
+  private delayChunk(
+    chunk: string,
+    signal: AbortSignal,
+    onChunk: (chunk: string) => void
+  ): Promise<void> {
     return new Promise((resolve) => {
       setTimeout(() => {
+        // Check if request was aborted before delivering chunk
+        if (signal.aborted) {
+          resolve();
+          return;
+        }
         onChunk(chunk);
         resolve();
       }, CHUNK_DELAY_MS);
