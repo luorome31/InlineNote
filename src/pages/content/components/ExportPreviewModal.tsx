@@ -16,9 +16,11 @@ export class ExportPreviewModal {
   private shadow: ShadowRoot | null = null;
   private previousFocus: HTMLElement | null = null;
   private confirmButton: HTMLButtonElement | null = null;
+  private _theme: 'dark' | 'light' = 'dark';
 
-  constructor(options: ExportPreviewModalOptions) {
+  constructor(options: ExportPreviewModalOptions, theme: 'dark' | 'light' = 'dark') {
     this.options = options;
+    this._theme = theme;
   }
 
   mount(): void {
@@ -159,6 +161,26 @@ export class ExportPreviewModal {
         font-weight: 600;
       }
     `;
+
+    // Light theme overrides
+    if (this._theme === 'light') {
+      const lightStyles = `
+        .modal-overlay { background: rgba(100, 116, 139, 0.4); backdrop-filter: blur(4px); }
+        .modal-content { background: #ffffff; border-radius: 16px; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.12), 0 8px 16px rgba(0, 0, 0, 0.08); }
+        .modal-header { border-bottom: 1px solid #f1f5f9; }
+        .modal-title { color: #0f172a; }
+        .close-btn { color: #94a3af; }
+        .close-btn:hover { color: #475569; }
+        .note-item { background: #f8fafc; border: 1px solid #e2e8f0; }
+        .note-original { color: #475569; border-left-color: #3b82f6; }
+        .note-response { color: #334155; }
+        .btn-cancel { background: #f1f5f9; color: #475569; }
+        .btn-cancel:hover { background: #e2e8f0; }
+        .btn-confirm { background: #0f172a; color: #ffffff; }
+        .btn-confirm:hover { background: #1e293b; }
+      `;
+      style.textContent += lightStyles;
+    }
 
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
