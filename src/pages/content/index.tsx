@@ -172,19 +172,47 @@ interface ErrorMsg {
 type ContentMessage = StreamChunk | StreamEnd | ErrorMsg;
 
 // Listen for messages from Background
-chrome.runtime.onMessage.addListener((message: ContentMessage) => {
-  console.log('[ContentScript] Message received from Background:', message.type);
-  if (message.type === 'STREAM_CHUNK') {
-    console.log('[ContentScript] STREAM_CHUNK:', message.payload.chunk.slice(0, 30));
-    noteCard?.appendAIResponse(message.payload.chunk);
-  } else if (message.type === 'STREAM_END') {
-    console.log('[ContentScript] STREAM_END');
-    noteCard?.finalizeAIResponse();
-  } else if (message.type === 'ERROR') {
-    console.error('[ContentScript] ERROR:', message.payload.code, message.payload.message);
-    noteCard?.showError(message.payload.message);
+chrome.runtime.onMessage.addListener(
+  (
+    message: ContentMessage | { type: 'GET_NOTES'; direction: 'to-content' },
+    sender,
+    sendResponse
+  ) => {
+    console.log('[ContentScript] Message received:', message.type);
+
+    // Handle GET_NOTES from Popup
+    if (message.type === 'GET_NOTES' && message.direction === 'to-content') {
+      console.log('[ContentScript] GET_NOTES - returning', currentPageNotes.length, 'notes');
+      sendResponse({ notes: currentPageNotes });
+      return true;
+    }
+
+    if (message.type === 'STREAM_CHUNK') {
+      console.log('[ContentScript] STREAM_CHUNK:', message.payload.chunk.slice(0, 30));
+      noteCard?.appendAIResponse(message.payload.chunk);
+    } else if (message.type === 'STREAM_END') {
+      console.log('[ContentScript] STREAM_END');
+      // Capture the completed note BEFORE finalize (which clears _aiBuffer)
+      if (noteCard) {
+        const noteData: NoteData = {
+          id: `note-${Date.now()}`,
+          originalText: noteCard.getOriginalText(),
+          aiResponse: noteCard.getAIResponse(),
+          createdAt: Date.now(),
+        };
+        // Avoid duplicates
+        if (!currentPageNotes.some((n) => n.originalText === noteData.originalText)) {
+          currentPageNotes.push(noteData);
+          console.log('[ContentScript] Stored note, total notes:', currentPageNotes.length);
+        }
+      }
+      noteCard?.finalizeAIResponse();
+    } else if (message.type === 'ERROR') {
+      console.error('[ContentScript] ERROR:', message.payload.code, message.payload.message);
+      noteCard?.showError(message.payload.message);
+    }
   }
-});
+);
 
 const div = document.createElement('div');
 div.id = '__root';

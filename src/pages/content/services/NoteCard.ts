@@ -335,4 +335,18 @@ export class NoteCard {
       aiResponse.textContent = `错误: ${message}`;
     }
   }
+
+  /**
+   * 获取原始文本
+   */
+  getOriginalText(): string {
+    return this.options.originalText;
+  }
+
+  /**
+   * 获取 AI 回复文本
+   */
+  getAIResponse(): string {
+    return this._aiBuffer;
+  }
 }
