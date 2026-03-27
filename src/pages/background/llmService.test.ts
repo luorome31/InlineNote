@@ -16,9 +16,6 @@ vi.mock('./config', () => ({
   },
 }));
 
-// Save the original TextDecoder before any mocking
-const originalTextDecoder = globalThis.TextDecoder;
-
 // Mock AbortController with proper signal interface
 vi.stubGlobal('AbortController', class MockAbortController {
   signal = {
@@ -69,9 +66,8 @@ describe('LLMService', () => {
     service.abort();
   });
 
-  const createMockReader = (chunks: Uint8Array[]): { reader: { read: () => Promise<{ done: boolean; value: Uint8Array }> }; readCalled: boolean } => {
+  const createMockReader = (chunks: Uint8Array[]): { reader: { read: () => Promise<{ done: boolean; value: Uint8Array }> } } => {
     let index = 0;
-    const readCalled = false;
     const reader = {
       read: async () => {
         if (index < chunks.length) {
@@ -82,7 +78,7 @@ describe('LLMService', () => {
         return { done: true, value: undefined as unknown as Uint8Array };
       },
     };
-    return { reader, readCalled };
+    return { reader };
   };
 
   describe('request', () => {
