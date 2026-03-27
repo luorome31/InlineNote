@@ -78,12 +78,12 @@ export class ExportPreviewModal {
       }
       .modal-content {
         background: #1a1a2e;
-        border-radius: 12px;
-        min-width: 400px;
-        max-width: 600px;
-        max-height: 80vh;
+        border-radius: 16px;
+        width: 90%;
+        max-width: 520px;
+        max-height: 85vh;
         overflow: auto;
-        box-shadow: 0 16px 64px rgba(0, 0, 0, 0.5);
+        box-shadow: 0 24px 48px rgba(0, 0, 0, 0.12), 0 8px 16px rgba(0, 0, 0, 0.08);
       }
       .modal-header {
         padding: 16px 20px;
@@ -108,8 +108,8 @@ export class ExportPreviewModal {
       }
       .close-btn:hover { color: #fff; }
       .modal-body {
-        padding: 16px 20px;
-        max-height: 400px;
+        padding: 16px 24px;
+        max-height: calc(85vh - 140px);
         overflow-y: auto;
       }
       .page-info {
@@ -177,6 +177,7 @@ export class ExportPreviewModal {
         .modal-title { color: #0f172a; }
         .close-btn { color: #94a3af; }
         .close-btn:hover { color: #475569; }
+        .modal-body { max-height: calc(85vh - 140px); }
         .note-item { background: #f8fafc; border: 1px solid #e2e8f0; }
         .note-original { color: #475569; border-left-color: #3b82f6; }
         .note-response { color: #334155; }
@@ -244,9 +245,8 @@ export class ExportPreviewModal {
         const response = document.createElement('div');
         response.className = 'note-response';
         // Render markdown with truncation check
-        const truncatedResponse = note.aiResponse.length > 200
-          ? note.aiResponse.slice(0, 200) + '...'
-          : note.aiResponse;
+        const truncatedResponse =
+          note.aiResponse.length > 200 ? note.aiResponse.slice(0, 200) + '...' : note.aiResponse;
         const html = marked.parse(truncatedResponse) as string;
         response.innerHTML = this.sanitizeHtml(html);
 
