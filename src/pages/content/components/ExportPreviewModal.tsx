@@ -1,0 +1,233 @@
+// src/pages/content/components/ExportPreviewModal.tsx
+
+import type { NoteData } from '../../background/messageTypes';
+
+export interface ExportPreviewModalOptions {
+  notes: NoteData[];
+  pageUrl: string;
+  pageTitle: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export class ExportPreviewModal {
+  private options: ExportPreviewModalOptions;
+  private host: HTMLDivElement | null = null;
+  private shadow: ShadowRoot | null = null;
+
+  constructor(options: ExportPreviewModalOptions) {
+    this.options = options;
+  }
+
+  mount(): void {
+    if (this.host) return;
+
+    this.host = document.createElement('div');
+    this.host.className = '__inlinenote_export_modal_host';
+    this.host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
+
+    document.body.appendChild(this.host);
+    this.shadow = this.host.attachShadow({ mode: 'open' });
+    this.render();
+  }
+
+  unmount(): void {
+    if (this.host) {
+      this.host.remove();
+      this.host = null;
+      this.shadow = null;
+    }
+  }
+
+  private render(): void {
+    if (!this.shadow) return;
+
+    const style = document.createElement('style');
+    style.textContent = `
+      .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      .modal-content {
+        background: #1a1a2e;
+        border-radius: 12px;
+        min-width: 400px;
+        max-width: 600px;
+        max-height: 80vh;
+        overflow: auto;
+        box-shadow: 0 16px 64px rgba(0, 0, 0, 0.5);
+      }
+      .modal-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .modal-title {
+        color: #ffd700;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .close-btn {
+        background: none;
+        border: none;
+        color: #888;
+        font-size: 24px;
+        cursor: pointer;
+        padding: 0;
+        line-height: 1;
+      }
+      .close-btn:hover { color: #fff; }
+      .modal-body {
+        padding: 16px 20px;
+        max-height: 400px;
+        overflow-y: auto;
+      }
+      .page-info {
+        color: #888;
+        font-size: 12px;
+        margin-bottom: 12px;
+      }
+      .note-item {
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 8px;
+      }
+      .note-item:last-child { margin-bottom: 0; }
+      .note-original {
+        color: #b0b0b0;
+        font-style: italic;
+        font-size: 13px;
+        margin-bottom: 8px;
+        padding-left: 8px;
+        border-left: 2px solid #ffd700;
+      }
+      .note-response {
+        color: #d0d0d0;
+        font-size: 14px;
+      }
+      .empty-state {
+        color: #888;
+        text-align: center;
+        padding: 24px;
+      }
+      .modal-footer {
+        padding: 16px 20px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+      }
+      .btn {
+        padding: 8px 20px;
+        border-radius: 6px;
+        font-size: 14px;
+        cursor: pointer;
+        border: none;
+        transition: opacity 0.2s;
+      }
+      .btn:hover { opacity: 0.9; }
+      .btn-cancel {
+        background: rgba(255, 255, 255, 0.1);
+        color: #d0d0d0;
+      }
+      .btn-confirm {
+        background: #ffd700;
+        color: #1a1a2e;
+        font-weight: 600;
+      }
+    `;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+
+    const content = document.createElement('div');
+    content.className = 'modal-content';
+
+    // Header
+    const header = document.createElement('div');
+    header.className = 'modal-header';
+
+    const title = document.createElement('span');
+    title.className = 'modal-title';
+    title.textContent = '导出笔记预览';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'close-btn';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', '关闭');
+    closeBtn.addEventListener('click', () => this.options.onCancel());
+
+    header.appendChild(title);
+    header.appendChild(closeBtn);
+
+    // Body
+    const body = document.createElement('div');
+    body.className = 'modal-body';
+
+    const pageInfo = document.createElement('div');
+    pageInfo.className = 'page-info';
+    pageInfo.textContent = `${this.options.pageTitle} (${this.options.pageUrl})`;
+    body.appendChild(pageInfo);
+
+    if (this.options.notes.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = '当前页面暂无笔记';
+      body.appendChild(empty);
+    } else {
+      this.options.notes.forEach((note) => {
+        const item = document.createElement('div');
+        item.className = 'note-item';
+
+        const original = document.createElement('div');
+        original.className = 'note-original';
+        original.textContent =
+          note.originalText.length > 100
+            ? note.originalText.slice(0, 100) + '...'
+            : note.originalText;
+
+        const response = document.createElement('div');
+        response.className = 'note-response';
+        response.textContent =
+          note.aiResponse.length > 200 ? note.aiResponse.slice(0, 200) + '...' : note.aiResponse;
+
+        item.appendChild(original);
+        item.appendChild(response);
+        body.appendChild(item);
+      });
+    }
+
+    // Footer
+    const footer = document.createElement('div');
+    footer.className = 'modal-footer';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'btn btn-cancel';
+    cancelBtn.textContent = '取消';
+    cancelBtn.addEventListener('click', () => this.options.onCancel());
+
+    const confirmBtn = document.createElement('button');
+    confirmBtn.className = 'btn btn-confirm';
+    confirmBtn.textContent = '下载 Markdown';
+    confirmBtn.addEventListener('click', () => this.options.onConfirm());
+
+    footer.appendChild(cancelBtn);
+    footer.appendChild(confirmBtn);
+
+    content.appendChild(header);
+    content.appendChild(body);
+    content.appendChild(footer);
+    overlay.appendChild(content);
+
+    this.shadow.appendChild(style);
+    this.shadow.appendChild(overlay);
+  }
+}
