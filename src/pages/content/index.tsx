@@ -4,7 +4,32 @@ import './style.css';
 import { useState } from 'react';
 import { ElementSelector } from './services/ElementSelector';
 import { HighlightController } from './services/HighlightController';
+import { NoteCard } from './services/NoteCard';
 import type { SelectedBlock } from './types/content.types';
+
+let noteCard: NoteCard | null = null;
+
+function createNoteCard(targetElement: HTMLElement, originalText: string) {
+  noteCard = new NoteCard({
+    originalText,
+    targetElement,
+    onClose: () => {
+      noteCard = null;
+    },
+  });
+  noteCard.mount();
+}
+
+// Listen for messages from Background
+chrome.runtime.onMessage.addListener((message: any, _sender, _sendResponse) => {
+  if (message.type === 'STREAM_CHUNK') {
+    noteCard?.appendAIResponse(message.payload.chunk);
+  } else if (message.type === 'STREAM_END') {
+    noteCard?.finalizeAIResponse();
+  } else if (message.type === 'ERROR') {
+    noteCard?.showError(message.payload.message);
+  }
+});
 
 const div = document.createElement('div');
 div.id = '__root';
@@ -30,6 +55,8 @@ function SelectionDisplay() {
       if (highlightRef.current) {
         highlightRef.current.updateHighlightPosition(block.rect);
       }
+      // Create NoteCard for the selected block
+      createNoteCard(block.element, block.text);
     });
 
     highlightRef.current.start();

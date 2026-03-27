@@ -160,4 +160,39 @@ export class NoteCard {
   getShadowRoot(): ShadowRoot | null {
     return this.shadow;
   }
+
+  /**
+   * 追加 AI 回复文本（打字机效果）
+   */
+  appendAIResponse(chunk: string): void {
+    if (!this.shadow) return;
+    const aiResponse = this.shadow.querySelector('.ai-response');
+    if (aiResponse) {
+      // 追加文本（不覆盖现有内容）
+      aiResponse.textContent = (aiResponse.textContent || '') + chunk;
+    }
+  }
+
+  /**
+   * 标记 AI 回复完成
+   */
+  finalizeAIResponse(): void {
+    if (!this.shadow) return;
+    const aiResponse = this.shadow.querySelector('.ai-response');
+    if (aiResponse) {
+      aiResponse.classList.add('completed');
+    }
+  }
+
+  /**
+   * 显示错误信息
+   */
+  showError(message: string): void {
+    if (!this.shadow) return;
+    const aiResponse = this.shadow.querySelector('.ai-response');
+    if (aiResponse) {
+      aiResponse.classList.add('error');
+      aiResponse.textContent = `错误: ${message}`;
+    }
+  }
 }
