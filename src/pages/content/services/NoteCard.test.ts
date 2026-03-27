@@ -195,9 +195,9 @@ describe('NoteCard', () => {
 
     card.toggleCollapse();
 
-    const cardBody = card.getShadowRoot()?.querySelector('.card-body') as HTMLElement;
-    expect(cardBody).toBeDefined();
-    expect(cardBody.offsetHeight).toBe(0); // Verify it's actually hidden
+    const noteCard = card.getShadowRoot()?.querySelector('.note-card') as HTMLElement;
+    // Verify collapsed class is on note-card (CSS selector targets it)
+    expect(noteCard.classList.contains('collapsed')).toBe(true);
   });
 
   it('should add .collapsed class to note-card when collapsed', () => {

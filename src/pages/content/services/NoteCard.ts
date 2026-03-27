@@ -86,17 +86,20 @@ export class NoteCard {
         line-height: 1.6;
         color: #333;
       }
-      .ai-response.loading::after {
-        content: '○ ○ ○';
+      .ai-response.loading .loading-dots {
         display: inline-block;
-        animation: loading-dots 1.4s infinite;
-        color: #999;
         margin-left: 8px;
       }
+      .ai-response.loading .loading-dots span {
+        color: #999;
+        animation: loading-dots 1.4s infinite;
+      }
+      .ai-response.loading .loading-dots span:nth-child(1) { animation-delay: 0s; }
+      .ai-response.loading .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+      .ai-response.loading .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
       @keyframes loading-dots {
-        0%, 20% { content: '○ ○ ○'; }
-        50% { content: '● ○ ○'; }
-        70% { content: '○ ● ○'; }
+        0%, 100% { opacity: 0.3; }
+        50% { opacity: 1; }
       }
       .ai-response h1, .ai-response h2, .ai-response h3 {
         font-size: 14px; font-weight: 600; margin: 8px 0 4px;
@@ -110,6 +113,12 @@ export class NoteCard {
       }
       .note-card.collapsed .card-body { display: none; }
       .ai-response:empty::after { content: ''; }
+      .ai-response.error {
+        color: #b00020;
+        background: rgba(176, 0, 32, 0.08);
+        border-radius: 4px;
+        padding: 8px;
+      }
     `;
 
     const card = document.createElement('div');
@@ -122,6 +131,7 @@ export class NoteCard {
     toggleBtn.className = 'toggle-btn';
     toggleBtn.textContent = '▾';
     toggleBtn.setAttribute('aria-label', 'Toggle collapse');
+    toggleBtn.setAttribute('aria-expanded', 'true');
     toggleBtn.addEventListener('click', () => {
       this.toggleCollapse();
     });
@@ -143,6 +153,12 @@ export class NoteCard {
 
     const aiResponse = document.createElement('div');
     aiResponse.className = 'ai-response loading';
+
+    // Add loading dots
+    const loadingDots = document.createElement('span');
+    loadingDots.className = 'loading-dots';
+    loadingDots.innerHTML = '<span>○</span><span>○</span><span>○</span>';
+    aiResponse.appendChild(loadingDots);
 
     body.appendChild(aiResponse);
 
@@ -175,6 +191,7 @@ export class NoteCard {
     const toggleBtn = this.shadow.querySelector('.toggle-btn');
     if (toggleBtn) {
       toggleBtn.textContent = this._collapsed ? '▴' : '▾';
+      toggleBtn.setAttribute('aria-expanded', String(!this._collapsed));
     }
   }
 
