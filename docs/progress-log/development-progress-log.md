@@ -48,15 +48,17 @@ progress-{YYYY-MM-DD}-{short-slug}.md
 | T007 | 流式响应处理           | passed  | 2026-03-27 | Background 推送延迟实现打字机效果，Content Script 只负责追加 | 010da37 |
 | T008 | 笔记数据模型           | pending | -          | -                                                            | -       |
 | T009 | 数据持久化             | pending | -          | -                                                            | -       |
-| T010 | 卡片交互功能           | pending | -          | -                                                            | -       |
-| T011 | Popup UI               | pending | -          | -                                                            | -       |
-| T012 | Options UI             | pending | -          | -                                                            | -       |
+| T010 | 卡片交互功能           | passed  | 2026-03-27 | -                                                            | -       |
+| T011 | Popup UI               | passed  | 2026-03-27 | -                                                            | -       |
+| T012 | Options UI             | passed  | 2026-03-27 | -                                                            | -       |
 | T013 | Markdown 导出          | pending | -          | -                                                            | -       |
-| T014 | 快捷键体系             | pending | -          | -                                                            | -       |
+| T014 | 快捷键体系             | passed  | 2026-03-27 | -                                                            | -       |
 | T015 | 错误处理               | pending | -          | -                                                            | -       |
 | T016 | 生产构建优化           | pending | -          | -                                                            | -       |
 | T017 | Firefox 兼容           | pending | -          | -                                                            | -       |
 | T018 | 端到端测试             | pending | -          | -                                                            | -       |
+| T019 | Options 配置应用到 LLM | pending | -          | -                                                            | -       |
+| T020 | Options 界面美化       | pending | -          | -                                                            | -       |
 
 ---
 
