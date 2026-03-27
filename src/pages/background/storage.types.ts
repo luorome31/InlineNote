@@ -19,6 +19,7 @@ export interface StorageSchema {
   prompts: PromptTemplate[];
   selectedProvider: string;
   selectedPromptId: string;
+  disabledSites: string[];
 }
 
 export const DEFAULT_PROMPTS: PromptTemplate[] = [

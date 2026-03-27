@@ -37,14 +37,27 @@ describe('Popup', () => {
       if (callback) callback();
     });
     // Mock chrome.tabs.query
-    (chrome.tabs as Record<string, ReturnType<typeof vi.fn>>).query = vi.fn().mockImplementation((query, callback) => {
-      if (callback) callback(mockTabs);
-    });
-    vi.mocked(chrome.tabs.sendMessage).mockImplementation((tabId, message, callback) => {
-      if (callback && typeof callback === 'function') {
-        callback({ notes: mockNotes });
-      }
-    });
+    (chrome.tabs as unknown as Record<string, unknown>).query = vi
+      .fn()
+      .mockImplementation((query: unknown, callback: (tabs: typeof mockTabs) => void) => {
+        if (callback) callback(mockTabs);
+      });
+    (chrome.tabs as unknown as Record<string, unknown>).sendMessage = vi
+      .fn()
+      .mockImplementation(
+        (
+          tabId: number,
+          message: unknown,
+          optionsOrCallback: unknown,
+          callback: (response: { notes: typeof mockNotes }) => void
+        ) => {
+          if (typeof optionsOrCallback === 'function') {
+            optionsOrCallback({ notes: mockNotes });
+          } else if (callback) {
+            callback({ notes: mockNotes });
+          }
+        }
+      );
   });
 
   it('renders provider and prompt selectors', async () => {
@@ -66,11 +79,22 @@ describe('Popup', () => {
 
   it('disables export button when no notes selected', async () => {
     // Override the mock to return no notes
-    vi.mocked(chrome.tabs.sendMessage).mockImplementation((tabId, message, callback) => {
-      if (callback && typeof callback === 'function') {
-        callback({ notes: [] });
-      }
-    });
+    (chrome.tabs as unknown as Record<string, unknown>).sendMessage = vi
+      .fn()
+      .mockImplementation(
+        (
+          tabId: number,
+          message: unknown,
+          optionsOrCallback: unknown,
+          callback: (response: { notes: [] }) => void
+        ) => {
+          if (typeof optionsOrCallback === 'function') {
+            optionsOrCallback({ notes: [] });
+          } else if (callback) {
+            callback({ notes: [] });
+          }
+        }
+      );
 
     render(<Popup />);
 

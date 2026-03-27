@@ -4,7 +4,13 @@ import type { NoteData } from '@pages/background/messageTypes';
 import type { PromptTemplate, StorageSchema } from '@pages/background/storage.types';
 import { PROVIDERS, DEFAULT_PROMPTS } from '@pages/background/storage.types';
 
-const STORAGE_KEYS: (keyof StorageSchema)[] = ['apiKeys', 'prompts', 'selectedProvider', 'selectedPromptId', 'disabledSites'];
+const STORAGE_KEYS: (keyof StorageSchema)[] = [
+  'apiKeys',
+  'prompts',
+  'selectedProvider',
+  'selectedPromptId',
+  'disabledSites',
+];
 
 export default function Popup() {
   const [provider, setProvider] = useState<string>('DeepSeek');
@@ -18,7 +24,7 @@ export default function Popup() {
 
   useEffect(() => {
     // Load settings from storage
-    chrome.storage.local.get(STORAGE_KEYS, (result) => {
+    chrome.storage.local.get(STORAGE_KEYS, (result: Partial<StorageSchema>) => {
       if (result.selectedProvider) setProvider(result.selectedProvider);
       if (result.prompts?.length) setPrompts(result.prompts);
       if (result.selectedPromptId) setSelectedPromptId(result.selectedPromptId);
@@ -33,7 +39,7 @@ export default function Popup() {
       // Check if current site is disabled
       try {
         const hostname = new URL(url).hostname;
-        chrome.storage.local.get(['disabledSites'], (result) => {
+        chrome.storage.local.get(['disabledSites'], (result: { disabledSites?: string[] }) => {
           const sites = result.disabledSites || [];
           setSiteDisabled(sites.includes(hostname));
         });
@@ -44,19 +50,26 @@ export default function Popup() {
       console.log('[Popup] Query tabs result:', tabs[0]?.id, url);
       if (tabs[0]?.id) {
         console.log('[Popup] Sending GET_NOTES to tab:', tabs[0].id);
-        chrome.tabs.sendMessage(tabs[0].id, { type: 'GET_NOTES', direction: 'to-content' }, (response) => {
-          console.log('[Popup] Received response:', response);
-          console.log('[Popup] chrome.runtime.lastError:', chrome.runtime.lastError?.message);
-          if (chrome.runtime.lastError) {
-            console.log('[Popup] No response from content script:', chrome.runtime.lastError.message);
-          } else if (response?.notes) {
-            console.log('[Popup] Found', response.notes.length, 'notes');
-            setNotes(response.notes);
-          } else {
-            console.log('[Popup] No notes in response or response is undefined');
+        chrome.tabs.sendMessage(
+          tabs[0].id,
+          { type: 'GET_NOTES', direction: 'to-content' },
+          (response: { notes?: NoteData[] } | undefined) => {
+            console.log('[Popup] Received response:', response);
+            console.log('[Popup] chrome.runtime.lastError:', chrome.runtime.lastError?.message);
+            if (chrome.runtime.lastError) {
+              console.log(
+                '[Popup] No response from content script:',
+                chrome.runtime.lastError.message
+              );
+            } else if (response?.notes) {
+              console.log('[Popup] Found', response.notes.length, 'notes');
+              setNotes(response.notes);
+            } else {
+              console.log('[Popup] No notes in response or response is undefined');
+            }
+            setLoading(false);
           }
-          setLoading(false);
-        });
+        );
       } else {
         console.log('[Popup] No active tab found');
         setLoading(false);
@@ -93,7 +106,7 @@ export default function Popup() {
 
       if (siteDisabled) {
         // Re-enable site
-        newDisabledSites = disabledSites.filter(s => s !== hostname);
+        newDisabledSites = disabledSites.filter((s) => s !== hostname);
       } else {
         // Disable site
         newDisabledSites = [...disabledSites, hostname];
@@ -106,11 +119,13 @@ export default function Popup() {
       // Notify content script to update site disabled state
       chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         if (tabs[0]?.id) {
-          chrome.tabs.sendMessage(tabs[0].id, {
-            type: 'SITE_DISABLED',
-            direction: 'to-content',
-            disabled: !siteDisabled
-          }).catch(() => { });
+          chrome.tabs
+            .sendMessage(tabs[0].id, {
+              type: 'SITE_DISABLED',
+              direction: 'to-content',
+              disabled: !siteDisabled,
+            })
+            .catch(() => {});
         }
       });
     } catch {
@@ -133,9 +148,10 @@ export default function Popup() {
   const downloadMarkdown = (notes: NoteData[], pageTitle: string) => {
     const content = notes
       .map((note) => {
-        const quote = note.originalText.length > 100
-          ? note.originalText.slice(0, 100) + '...'
-          : note.originalText;
+        const quote =
+          note.originalText.length > 100
+            ? note.originalText.slice(0, 100) + '...'
+            : note.originalText;
         return `> ${quote}\n\n${note.aiResponse}`;
       })
       .join('\n\n---\n\n');
@@ -149,8 +165,6 @@ export default function Popup() {
     URL.revokeObjectURL(url);
   };
 
-  const selectedPrompt = prompts.find((p) => p.id === selectedPromptId);
-
   return (
     <div className="popup-container">
       {/* Header with settings */}
@@ -161,7 +175,16 @@ export default function Popup() {
           aria-label="Open settings"
           title="Settings"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <circle cx="12" cy="12" r="3" />
             <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
           </svg>
@@ -251,7 +274,9 @@ export default function Popup() {
           {notes.length === 0 ? (
             <div className="note-count">No notes for this page</div>
           ) : (
-            <div className="note-count">{notes.length} note{notes.length !== 1 ? 's' : ''} on this page</div>
+            <div className="note-count">
+              {notes.length} note{notes.length !== 1 ? 's' : ''} on this page
+            </div>
           )}
         </>
       )}

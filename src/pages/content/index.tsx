@@ -177,12 +177,17 @@ interface ErrorMsg {
   direction: 'to-content';
   payload: { code: string; message: string };
 }
+interface SiteDisabledMsg {
+  type: 'SITE_DISABLED';
+  direction: 'to-content';
+  disabled: boolean;
+}
 type ContentMessage = StreamChunk | StreamEnd | ErrorMsg;
 
 // Listen for messages from Background
 chrome.runtime.onMessage.addListener(
   (
-    message: ContentMessage | { type: 'GET_NOTES'; direction: 'to-content' },
+    message: ContentMessage | { type: 'GET_NOTES'; direction: 'to-content' } | SiteDisabledMsg,
     sender,
     sendResponse
   ) => {
@@ -265,7 +270,7 @@ function SelectionDisplay() {
     // Check if current site is disabled
     try {
       const hostname = window.location.hostname;
-      chrome.storage.local.get(['disabledSites'], (result) => {
+      chrome.storage.local.get(['disabledSites'], (result: { disabledSites?: string[] }) => {
         const sites = result.disabledSites || [];
         siteDisabled = sites.includes(hostname);
         console.log('[ContentScript] Init - checking site disabled:', hostname, siteDisabled);
