@@ -101,7 +101,6 @@ export class NoteCard {
         background: rgba(0, 0, 0, 0.06); padding: 8px; border-radius: 4px; overflow-x: auto; font-size: 12px;
       }
       .note-card.collapsed .card-body { display: none; }
-      .ai-response br { display: none; }
       .ai-response:empty::after { content: ''; }
       /* Hide thinking tags but keep content accessible */
       .ai-response think, .ai-response Cognition {
@@ -159,14 +158,17 @@ export class NoteCard {
   }
 
   toggleCollapse(): void {
-    if (!this.host) return;
+    if (!this.shadow) return;
     this._collapsed = !this._collapsed;
-    if (this._collapsed) {
-      this.host.classList.add('collapsed');
-    } else {
-      this.host.classList.remove('collapsed');
+    const noteCard = this.shadow.querySelector('.note-card');
+    if (noteCard) {
+      if (this._collapsed) {
+        noteCard.classList.add('collapsed');
+      } else {
+        noteCard.classList.remove('collapsed');
+      }
     }
-    const toggleBtn = this.shadow?.querySelector('.toggle-btn');
+    const toggleBtn = this.shadow.querySelector('.toggle-btn');
     if (toggleBtn) {
       toggleBtn.textContent = this._collapsed ? '▴' : '▾';
     }
