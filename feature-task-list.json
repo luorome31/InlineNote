@@ -34,21 +34,21 @@
     {
       "id": "T005",
       "description": "Background Worker 骨架：建立与 Content Script 的消息传递通道、LLM API 请求框架",
-      "status": "pending",
+      "status": "passed",
       "priority": "high",
       "dependencies": ["T001"]
     },
     {
       "id": "T006",
       "description": "LLM API 通信：封装 fetch 请求、对接 OpenAI 兼容格式 API、支持 DeepSeek/GPT/本地模型",
-      "status": "pending",
+      "status": "passed",
       "priority": "high",
       "dependencies": ["T005"]
     },
     {
       "id": "T007",
       "description": "流式响应处理：解析 HTTP SSE 流、实现 STREAM_CHUNK 消息推送、打字机渲染效果",
-      "status": "pending",
+      "status": "passed",
       "priority": "high",
       "dependencies": ["T006"]
     },
