@@ -14,6 +14,7 @@ let noteCard: NoteCard | null = null;
 let keyboardController: KeyboardController | null = null;
 let exportModal: ExportPreviewModal | null = null;
 let currentPageNotes: NoteData[] = [];
+let siteDisabled: boolean = false;
 
 // Module-level refs for keyboard handler access
 let highlightRef: React.RefObject<HighlightController | null> =
@@ -124,10 +125,12 @@ function createNoteCard(targetElement: HTMLElement, originalText: string, pageUr
     targetElement,
     onClose: () => {
       // Remove note from currentPageNotes when closed
-      currentPageNotes = currentPageNotes.filter(n => n.originalText !== originalText);
+      currentPageNotes = currentPageNotes.filter((n) => n.originalText !== originalText);
       console.log('[ContentScript] Note closed, remaining notes:', currentPageNotes.length);
       // Notify popup about note count change
-      chrome.runtime.sendMessage({ type: 'NOTES_UPDATED', notes: currentPageNotes }).catch(() => {});
+      chrome.runtime
+        .sendMessage({ type: 'NOTES_UPDATED', notes: currentPageNotes })
+        .catch(() => {});
       // Only null if this specific instance is still the current noteCard
       // (not if a newer card has replaced it)
       if (noteCard === noteCardInstance) {
@@ -187,9 +190,24 @@ chrome.runtime.onMessage.addListener(
 
     // Handle GET_NOTES from Popup
     if (message.type === 'GET_NOTES' && message.direction === 'to-content') {
-      console.log('[ContentScript] GET_NOTES - currentPageNotes:', JSON.stringify(currentPageNotes));
+      console.log(
+        '[ContentScript] GET_NOTES - currentPageNotes:',
+        JSON.stringify(currentPageNotes)
+      );
       sendResponse({ notes: currentPageNotes });
       return true;
+    }
+
+    // Handle SITE_DISABLED from Popup
+    if (message.type === 'SITE_DISABLED') {
+      siteDisabled = message.disabled;
+      console.log('[ContentScript] SITE_DISABLED - siteDisabled:', siteDisabled);
+      if (siteDisabled) {
+        // Remove existing note cards when site is disabled
+        noteCard?.unmount();
+        noteCard = null;
+      }
+      return;
     }
 
     if (message.type === 'STREAM_CHUNK') {
@@ -201,7 +219,12 @@ chrome.runtime.onMessage.addListener(
       if (noteCard) {
         const originalText = noteCard.getOriginalText();
         const aiResponse = noteCard.getAIResponse();
-        console.log('[ContentScript] STREAM_END - originalText:', originalText.slice(0, 50), 'aiResponse:', aiResponse.slice(0, 50));
+        console.log(
+          '[ContentScript] STREAM_END - originalText:',
+          originalText.slice(0, 50),
+          'aiResponse:',
+          aiResponse.slice(0, 50)
+        );
         const noteData: NoteData = {
           id: `note-${Date.now()}`,
           originalText,
@@ -239,6 +262,18 @@ function SelectionDisplay() {
   const selectorRef = React.useRef<ElementSelector | null>(null);
 
   React.useEffect(() => {
+    // Check if current site is disabled
+    try {
+      const hostname = window.location.hostname;
+      chrome.storage.local.get(['disabledSites'], (result) => {
+        const sites = result.disabledSites || [];
+        siteDisabled = sites.includes(hostname);
+        console.log('[ContentScript] Init - checking site disabled:', hostname, siteDisabled);
+      });
+    } catch {
+      // Invalid URL
+    }
+
     // Register setSelectedBlock for keyboard handler access
     setSelectedBlockExternal = setSelectedBlock;
 
@@ -264,7 +299,7 @@ function SelectionDisplay() {
 
     // Create NoteCard on Alt+Click
     const handleMouseDown = (e: MouseEvent) => {
-      if (e.altKey && selectedBlockRef.current) {
+      if (e.altKey && selectedBlockRef.current && !siteDisabled) {
         createNoteCard(
           selectedBlockRef.current.element,
           selectedBlockRef.current.text,
