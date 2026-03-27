@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import '@pages/popup/popup.css';
-import { ExportPreviewModal } from '@pages/content/components/ExportPreviewModal';
+import { createExportModalWindow } from './ExportModal';
 import type { NoteData } from '@pages/background/messageTypes';
 import type { PromptTemplate, StorageSchema } from '@pages/background/storage.types';
 import { PROVIDERS, DEFAULT_PROMPTS } from '@pages/background/storage.types';
@@ -13,6 +13,7 @@ export default function Popup() {
   const [selectedPromptId, setSelectedPromptId] = useState<string>('default-summary');
   const [notes, setNotes] = useState<NoteData[]>([]);
   const [loading, setLoading] = useState(true);
+  const notesRef = useRef<NoteData[]>([]);
 
   useEffect(() => {
     // Load settings from storage
@@ -36,6 +37,7 @@ export default function Popup() {
           } else if (response?.notes) {
             console.log('[Popup] Found', response.notes.length, 'notes');
             setNotes(response.notes);
+            notesRef.current = response.notes;
           } else {
             console.log('[Popup] No notes in response or response is undefined');
           }
@@ -46,6 +48,17 @@ export default function Popup() {
         setLoading(false);
       }
     });
+
+    // Listen for export confirm from modal window
+    const handleMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'EXPORT_CONFIRM') {
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+          downloadMarkdown(notesRef.current, tabs[0]?.title || 'notes');
+        });
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
   }, []);
 
   const handleProviderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -61,20 +74,20 @@ export default function Popup() {
   };
 
   const handleExport = () => {
-    if (notes.length === 0) return;
+    if (notesRef.current.length === 0) return;
 
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      const modal = new ExportPreviewModal({
-        notes,
+      createExportModalWindow({
+        notes: notesRef.current,
         pageUrl: tabs[0]?.url || '',
         pageTitle: tabs[0]?.title || 'Notes',
         onConfirm: () => {
-          downloadMarkdown(notes, tabs[0]?.title || 'notes');
-          modal.unmount();
+          downloadMarkdown(notesRef.current, tabs[0]?.title || 'notes');
         },
-        onCancel: () => modal.unmount(),
-      }, 'light');
-      modal.mount();
+        onCancel: () => {
+          // Just close, no action needed
+        },
+      });
     });
   };
 
