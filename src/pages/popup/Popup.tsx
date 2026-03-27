@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import '@pages/popup/popup.css';
-import { createExportModalWindow } from './ExportModal';
+import { ExportModal } from './ExportModal';
 import type { NoteData } from '@pages/background/messageTypes';
 import type { PromptTemplate, StorageSchema } from '@pages/background/storage.types';
 import { PROVIDERS, DEFAULT_PROMPTS } from '@pages/background/storage.types';
@@ -13,6 +13,7 @@ export default function Popup() {
   const [selectedPromptId, setSelectedPromptId] = useState<string>('default-summary');
   const [notes, setNotes] = useState<NoteData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showExportModal, setShowExportModal] = useState(false);
   const notesRef = useRef<NoteData[]>([]);
 
   useEffect(() => {
@@ -75,20 +76,7 @@ export default function Popup() {
 
   const handleExport = () => {
     if (notesRef.current.length === 0) return;
-
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      createExportModalWindow({
-        notes: notesRef.current,
-        pageUrl: tabs[0]?.url || '',
-        pageTitle: tabs[0]?.title || 'Notes',
-        onConfirm: () => {
-          downloadMarkdown(notesRef.current, tabs[0]?.title || 'notes');
-        },
-        onCancel: () => {
-          // Just close, no action needed
-        },
-      });
-    });
+    setShowExportModal(true);
   };
 
   const downloadMarkdown = (notes: NoteData[], pageTitle: string) => {
@@ -111,6 +99,24 @@ export default function Popup() {
   };
 
   const selectedPrompt = prompts.find((p) => p.id === selectedPromptId);
+
+  // If export modal is shown, render it instead
+  if (showExportModal) {
+    return (
+      <ExportModal
+        notes={notesRef.current}
+        pageUrl=""
+        pageTitle="Export Preview"
+        onConfirm={() => {
+          chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            downloadMarkdown(notesRef.current, tabs[0]?.title || 'notes');
+          });
+          setShowExportModal(false);
+        }}
+        onCancel={() => setShowExportModal(false)}
+      />
+    );
+  }
 
   return (
     <div className="popup-container">
@@ -159,7 +165,7 @@ export default function Popup() {
           <button
             className="export-btn"
             onClick={handleExport}
-            disabled={notes.length === 0}
+            disabled={notesRef.current.length === 0}
             aria-label="Export notes"
           >
             <svg
