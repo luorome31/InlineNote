@@ -74,7 +74,7 @@ describe('NoteCard', () => {
     expect(aiResponse?.textContent?.trim()).toBe('AI response content');
   });
 
-  it('should append AI response text during streaming', async () => {
+  it('should render markdown on finalize after streaming', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
       originalText: 'Test text',
@@ -82,17 +82,14 @@ describe('NoteCard', () => {
     });
 
     card.mount();
-    // Streaming: markdown is rendered with throttling
-    card.appendAIResponse('Hello ');
-    card.appendAIResponse('World');
-
-    // Wait for requestAnimationFrame to execute
-    await new Promise(resolve => requestAnimationFrame(resolve));
+    // Streaming: text is accumulated
+    card.appendAIResponse('**bold**');
+    card.finalizeAIResponse();
 
     const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
-    // Markdown should be rendered
-    expect(aiResponse?.textContent?.trim()).toBe('Hello World');
-    // Loading class should be removed once content arrives
+    // After finalize, markdown should be rendered to HTML
+    expect(aiResponse?.innerHTML).toContain('<strong>bold</strong>');
+    expect(aiResponse?.classList.contains('completed')).toBe(true);
     expect(aiResponse?.classList.contains('loading')).toBe(false);
   });
 

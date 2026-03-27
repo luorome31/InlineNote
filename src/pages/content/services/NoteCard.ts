@@ -288,13 +288,19 @@ export class NoteCard {
       // Throttle renders using requestAnimationFrame to avoid O(n²)
       if (!this._renderScheduled) {
         this._renderScheduled = true;
-        requestAnimationFrame(() => {
+        const scheduleRender = () => {
           if (this._streaming && this._aiBuffer) {
             const html = marked.parse(this._aiBuffer) as string;
             aiResponse.innerHTML = this.sanitizeHtml(html);
           }
           this._renderScheduled = false;
-        });
+        };
+        if (typeof window.requestAnimationFrame === 'function') {
+          window.requestAnimationFrame(scheduleRender);
+        } else {
+          // Fallback for environments without requestAnimationFrame (e.g., jsdom)
+          setTimeout(scheduleRender, 0);
+        }
       }
     }
   }
