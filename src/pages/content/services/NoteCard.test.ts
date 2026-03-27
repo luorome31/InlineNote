@@ -70,10 +70,11 @@ describe('NoteCard', () => {
     card.updateAIResponse('AI response content');
 
     const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
-    expect(aiResponse?.textContent).toBe('AI response content\n');
+    // marked adds trailing newline
+    expect(aiResponse?.textContent?.trim()).toBe('AI response content');
   });
 
-  it('should append AI response text', () => {
+  it('should append AI response text during streaming', async () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
       originalText: 'Test text',
@@ -81,15 +82,21 @@ describe('NoteCard', () => {
     });
 
     card.mount();
-    // First chunk replaces placeholder, subsequent chunks append
+    // Streaming: markdown is rendered with throttling
     card.appendAIResponse('Hello ');
     card.appendAIResponse('World');
 
+    // Wait for requestAnimationFrame to execute
+    await new Promise(resolve => requestAnimationFrame(resolve));
+
     const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
-    expect(aiResponse?.textContent).toBe('Hello World\n');
+    // Markdown should be rendered
+    expect(aiResponse?.textContent?.trim()).toBe('Hello World');
+    // Loading class should be removed once content arrives
+    expect(aiResponse?.classList.contains('loading')).toBe(false);
   });
 
-  it('should finalize AI response with completed class', () => {
+  it('should render markdown on finalize', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
       originalText: 'Test text',
@@ -97,9 +104,12 @@ describe('NoteCard', () => {
     });
 
     card.mount();
+    card.appendAIResponse('**bold**');
     card.finalizeAIResponse();
 
     const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
+    // After finalize, markdown should be rendered to HTML
+    expect(aiResponse?.innerHTML).toContain('<strong>bold</strong>');
     expect(aiResponse?.classList.contains('completed')).toBe(true);
   });
 

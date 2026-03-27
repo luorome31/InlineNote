@@ -17,6 +17,8 @@ export class NoteCard {
   private shadow: ShadowRoot | null = null;
   private _collapsed: boolean = false;
   private _aiBuffer: string = ''; // Buffer to accumulate markdown text
+  private _streaming: boolean = false; // Track if currently streaming
+  private _renderScheduled: boolean = false; // Track if render is scheduled
 
   constructor(options: NoteCardOptions) {
     this.options = options;
@@ -54,6 +56,25 @@ export class NoteCard {
         overflow: hidden;
         margin-top: 8px;
       }
+      @media (prefers-color-scheme: dark) {
+        .note-card {
+          color: #e0e0e0;
+          border-color: rgba(255, 255, 255, 0.15);
+        }
+        .ai-response code, .ai-response pre {
+          background: rgba(255, 255, 255, 0.1);
+        }
+        .toggle-btn, .close-btn {
+          color: #888;
+        }
+        .toggle-btn:hover, .close-btn:hover {
+          color: #ccc;
+          background: rgba(255, 255, 255, 0.1);
+        }
+        .card-header {
+          border-bottom-color: rgba(255, 255, 255, 0.1);
+        }
+      }
       .card-header {
         display: flex;
         justify-content: space-between;
@@ -84,7 +105,7 @@ export class NoteCard {
         padding: 12px;
         font-size: 14px;
         line-height: 1.6;
-        color: #333;
+        color: inherit;
       }
       .ai-response.loading .loading-dots {
         display: inline-block;
@@ -119,6 +140,12 @@ export class NoteCard {
         border-radius: 4px;
         padding: 8px;
       }
+      @media (prefers-color-scheme: dark) {
+        .ai-response.error {
+          color: #ff6b6b;
+          background: rgba(255, 107, 107, 0.15);
+        }
+      }
     `;
 
     const card = document.createElement('div');
@@ -128,6 +155,7 @@ export class NoteCard {
     header.className = 'card-header';
 
     const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
     toggleBtn.className = 'toggle-btn';
     toggleBtn.textContent = '▾';
     toggleBtn.setAttribute('aria-label', 'Toggle collapse');
@@ -137,6 +165,7 @@ export class NoteCard {
     });
 
     const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
     closeBtn.className = 'close-btn';
     closeBtn.textContent = '✕';
     closeBtn.setAttribute('aria-label', 'Close note');
@@ -211,13 +240,29 @@ export class NoteCard {
   }
 
   private sanitizeHtml(html: string): string {
+    let sanitized = html;
     // Remove script tags
-    let sanitized = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+    sanitized = sanitized.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
     // Remove event handlers (onclick, onerror, etc.)
     sanitized = sanitized.replace(/\s*on\w+="[^"]*"/gi, '');
     sanitized = sanitized.replace(/\s*on\w+='[^']*'/gi, '');
     sanitized = sanitized.replace(/\s*on\w+=\{[^}]*\}/gi, '');
-    // Remove think tags but keep their content
+    // Remove javascript: and data: URLs from href/src
+    sanitized = sanitized.replace(/href\s*=\s*["']javascript:[^"']*["']/gi, 'href="#"');
+    sanitized = sanitized.replace(/src\s*=\s*["']javascript:[^"']*["']/gi, 'src=""');
+    sanitized = sanitized.replace(/href\s*=\s*["']data:[^"']*["']/gi, 'href="#"');
+    sanitized = sanitized.replace(/src\s*=\s*["']data:[^"']*["']/gi, 'src=""');
+    // Remove dangerous tags (iframe, svg, object, embed, form)
+    sanitized = sanitized.replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi, '');
+    sanitized = sanitized.replace(/<svg[^>]*>[\s\S]*?<\/svg>/gi, '');
+    sanitized = sanitized.replace(/<object[^>]*>[\s\S]*?<\/object>/gi, '');
+    sanitized = sanitized.replace(/<embed[^>]*>/gi, '');
+    sanitized = sanitized.replace(/<form[^>]*>[\s\S]*?<\/form>/gi, '');
+    // Remove style-based attacks (expression, binding, etc.)
+    sanitized = sanitized.replace(/expression\s*\([^)]*\)/gi, '');
+    sanitized = sanitized.replace(/binding\s*:/gi, 'noop:');
+    sanitized = sanitized.replace(/url\s*\(['"]javascript:[^'"]*['"]\)/gi, '');
+    // Remove think/cognition tags but keep their content
     sanitized = sanitized.replace(/<think[^>]*>([\s\S]*?)<\/think>/gi, '$1');
     sanitized = sanitized.replace(/<cognition[^>]*>([\s\S]*?)<\/cognition>/gi, '$1');
     return sanitized;
@@ -228,7 +273,7 @@ export class NoteCard {
   }
 
   /**
-   * 追加 AI 回复文本（markdown 渲染）
+   * 追加 AI 回复文本（markdown 渲染，节流优化性能）
    */
   appendAIResponse(chunk: string): void {
     if (!this.shadow) return;
@@ -236,14 +281,26 @@ export class NoteCard {
     if (aiResponse) {
       // Accumulate text in buffer
       this._aiBuffer += chunk;
-      // Parse markdown to HTML and render
-      const html = marked.parse(this._aiBuffer) as string;
-      aiResponse.innerHTML = this.sanitizeHtml(html);
+      this._streaming = true;
+      // Remove loading class once we have content
+      aiResponse.classList.remove('loading');
+
+      // Throttle renders using requestAnimationFrame to avoid O(n²)
+      if (!this._renderScheduled) {
+        this._renderScheduled = true;
+        requestAnimationFrame(() => {
+          if (this._streaming && this._aiBuffer) {
+            const html = marked.parse(this._aiBuffer) as string;
+            aiResponse.innerHTML = this.sanitizeHtml(html);
+          }
+          this._renderScheduled = false;
+        });
+      }
     }
   }
 
   /**
-   * 标记 AI 回复完成
+   * 标记 AI 回复完成（渲染最终markdown）
    */
   finalizeAIResponse(): void {
     if (!this.shadow) return;
@@ -251,7 +308,12 @@ export class NoteCard {
     if (aiResponse) {
       aiResponse.classList.remove('loading');
       aiResponse.classList.add('completed');
-      // Clear the buffer since rendering is complete
+      this._streaming = false;
+      // Final render with markdown parsing
+      if (this._aiBuffer) {
+        const html = marked.parse(this._aiBuffer) as string;
+        aiResponse.innerHTML = this.sanitizeHtml(html);
+      }
       this._aiBuffer = '';
     }
   }
