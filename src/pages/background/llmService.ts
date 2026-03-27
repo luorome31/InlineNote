@@ -154,13 +154,17 @@ export class LLMService implements LLMServiceInterface {
         if (done) break;
 
         const chunk = decoder.decode(value, { stream: true });
-        console.log('[LLMService] Raw SSE chunk received:', chunk.slice(0, 100));
+        if (apiConfig.debug) {
+          console.log('[LLMService] Raw SSE chunk received:', chunk.slice(0, 100));
+        }
         const messages = parser.parse(chunk);
 
         for (const msg of messages) {
           chunkCount++;
           fullResponse += msg;
-          console.log('[LLMService] Parsed message chunk:', chunkCount, msg.slice(0, 50));
+          if (apiConfig.debug) {
+            console.log('[LLMService] Parsed message chunk:', chunkCount, msg.slice(0, 50));
+          }
           // 打字机延迟
           await this.delayChunk(msg, onChunk);
         }

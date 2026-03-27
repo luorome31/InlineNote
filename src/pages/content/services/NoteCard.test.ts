@@ -81,11 +81,12 @@ describe('NoteCard', () => {
     });
 
     card.mount();
+    // First chunk replaces placeholder, subsequent chunks append
     card.appendAIResponse('Hello ');
     card.appendAIResponse('World');
 
     const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
-    expect(aiResponse?.textContent).toBe('等待 AI 回复...Hello World');
+    expect(aiResponse?.textContent).toBe('Hello World');
   });
 
   it('should finalize AI response with completed class', () => {

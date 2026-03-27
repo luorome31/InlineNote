@@ -7,6 +7,7 @@ export interface APIConfig {
   maxTokens: number;
   temperature: number;
   systemPrompt: string;
+  debug?: boolean;
 }
 
 export const apiConfig: APIConfig = {
@@ -17,4 +18,5 @@ export const apiConfig: APIConfig = {
   maxTokens: 1000,
   temperature: 0.7,
   systemPrompt: '你是一个专业的助手，请简洁地解释用户提供的内容。',
+  debug: false,
 };

@@ -41,11 +41,13 @@ export class StorageService implements StorageServiceInterface {
     console.log('[StorageService] saveNote called (not yet implemented):', url, note);
   }
 
-  async getNotes(): Promise<NoteData[]> {
+  async getNotes(url: string): Promise<NoteData[]> {
+    void url; // TODO: T009 - implement actual storage retrieval
     return [];
   }
 
-  async getPageNotes(): Promise<PageNotes | null> {
+  async getPageNotes(url: string): Promise<PageNotes | null> {
+    void url; // TODO: T009 - implement actual storage retrieval
     return null;
   }
 

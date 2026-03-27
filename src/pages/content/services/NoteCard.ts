@@ -177,8 +177,13 @@ export class NoteCard {
     if (!this.shadow) return;
     const aiResponse = this.shadow.querySelector('.ai-response');
     if (aiResponse) {
-      // 追加文本（不覆盖现有内容）
-      aiResponse.textContent = (aiResponse.textContent || '') + chunk;
+      // 检查是否是占位符文本，如果是则替换（首chunk），否则追加
+      const PLACEHOLDER = '等待 AI 回复...';
+      if (aiResponse.textContent === PLACEHOLDER) {
+        aiResponse.textContent = chunk;
+      } else {
+        aiResponse.textContent = (aiResponse.textContent || '') + chunk;
+      }
     }
   }
 
