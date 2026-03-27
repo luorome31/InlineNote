@@ -46,6 +46,13 @@ export class LLMService implements LLMServiceInterface {
     const { text, url, prompt, onChunk, onEnd, onError } = params;
     this.currentRequest = new AbortController();
 
+    console.log('[LLMService] Request started:', {
+      textLength: text.length,
+      url,
+      model: apiConfig.model,
+      baseURL: apiConfig.baseURL,
+    });
+
     // 构建 messages
     const userContent = prompt
       ? `原文：${text}\n\n${prompt}`
@@ -78,6 +85,8 @@ export class LLMService implements LLMServiceInterface {
     const controller = this.currentRequest;
     if (!controller) return;
 
+    console.log('[LLMService] Sending fetch request to:', `${apiConfig.baseURL}/chat/completions`);
+
     try {
       const response = await fetch(`${apiConfig.baseURL}/chat/completions`, {
         method: 'POST',
@@ -92,6 +101,7 @@ export class LLMService implements LLMServiceInterface {
 
       if (!response.ok) {
         const errorText = await response.text().catch(() => 'Unknown error');
+        console.error('[LLMService] API error:', response.status, response.statusText, errorText);
         onError({
           code: 'API_ERROR',
           message: `API 请求失败: ${response.status} ${response.statusText} - ${errorText}`,
@@ -135,6 +145,9 @@ export class LLMService implements LLMServiceInterface {
     const reader = body.getReader();
     const decoder = new TextDecoder();
     let fullResponse = '';
+    let chunkCount = 0;
+
+    console.log('[LLMService] SSE stream started parsing');
 
     try {
       while (true) {
@@ -142,10 +155,13 @@ export class LLMService implements LLMServiceInterface {
         if (done) break;
 
         const chunk = decoder.decode(value, { stream: true });
+        console.log('[LLMService] Raw SSE chunk received:', chunk.slice(0, 100));
         const messages = parser.parse(chunk);
 
         for (const msg of messages) {
+          chunkCount++;
           fullResponse += msg;
+          console.log('[LLMService] Parsed message chunk:', chunkCount, msg.slice(0, 50));
           // 打字机延迟
           await this.delayChunk(msg, onChunk);
         }
@@ -154,10 +170,12 @@ export class LLMService implements LLMServiceInterface {
       // 处理剩余 buffer
       const remaining = parser.flush();
       for (const msg of remaining) {
+        chunkCount++;
         fullResponse += msg;
         await this.delayChunk(msg, onChunk);
       }
 
+      console.log('[LLMService] SSE stream completed. Total chunks:', chunkCount, 'Full response length:', fullResponse.length);
       onEnd(fullResponse);
     } catch (error) {
       onError({
