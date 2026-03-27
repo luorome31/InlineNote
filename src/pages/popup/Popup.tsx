@@ -26,7 +26,10 @@ export default function Popup() {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       if (tabs[0]?.id) {
         chrome.tabs.sendMessage(tabs[0].id, { type: 'GET_NOTES' }, (response) => {
-          if (response?.notes) {
+          // Handle chrome.runtime.lastError when content script doesn't respond
+          if (chrome.runtime.lastError) {
+            console.log('[Popup] No response from content script:', chrome.runtime.lastError.message);
+          } else if (response?.notes) {
             setNotes(response.notes);
           }
           setLoading(false);
