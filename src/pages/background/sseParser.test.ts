@@ -1,6 +1,6 @@
 // src/pages/background/sseParser.test.ts
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { SSEParser } from './sseParser';
 
 describe('SSEParser', () => {
@@ -39,9 +39,7 @@ describe('SSEParser', () => {
     });
 
     it('should handle [DONE] marker', () => {
-      const data =
-        'data: {"choices":[{"delta":{"content":"Hello"}}]}\n' +
-        'data: [DONE]';
+      const data = 'data: {"choices":[{"delta":{"content":"Hello"}}]}\n' + 'data: [DONE]';
       const messages = parser.parse(data);
       expect(messages).toEqual(['Hello']);
     });

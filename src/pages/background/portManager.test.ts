@@ -1,8 +1,19 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { portManager } from './portManager';
 
+// Mock port type (partial implementation of chrome.runtime.Port)
+type MockPort = {
+  postMessage: ReturnType<typeof vi.fn>;
+  disconnect: ReturnType<typeof vi.fn>;
+  sender: { tab: { id: number } };
+  name: string;
+  onMessage: { addListener: ReturnType<typeof vi.fn>; removeListener: ReturnType<typeof vi.fn> };
+  onDisconnect: { addListener: ReturnType<typeof vi.fn>; removeListener: ReturnType<typeof vi.fn> };
+};
+
 // 模拟 chrome.runtime
-const mockPort = {
+const mockPort: MockPort = {
   postMessage: vi.fn(),
   disconnect: vi.fn(),
   sender: { tab: { id: 123 } },
@@ -22,7 +33,7 @@ describe('PortManager', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Reset internal state by clearing ports
-    (portManager as any).ports.clear();
+    portManager._resetForTesting();
   });
 
   describe('getPort / isConnected', () => {
@@ -65,7 +76,11 @@ describe('PortManager', () => {
       const port = { ...mockPort, sender: { tab: { id: 100 } }, postMessage: vi.fn() };
       portManager.handleConnect(port as any);
 
-      const message = { type: 'STREAM_CHUNK' as const, direction: 'to-content' as const, payload: { chunk: 'hello' } };
+      const message = {
+        type: 'STREAM_CHUNK' as const,
+        direction: 'to-content' as const,
+        payload: { chunk: 'hello' },
+      };
       portManager.sendToContent(100, message);
 
       expect(port.postMessage).toHaveBeenCalledWith(message);
@@ -74,7 +89,11 @@ describe('PortManager', () => {
     it('should warn when no port found for tabId', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-      const message = { type: 'STREAM_CHUNK' as const, direction: 'to-content' as const, payload: { chunk: 'hello' } };
+      const message = {
+        type: 'STREAM_CHUNK' as const,
+        direction: 'to-content' as const,
+        payload: { chunk: 'hello' },
+      };
       portManager.sendToContent(999, message);
 
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('No port found'));

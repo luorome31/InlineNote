@@ -1,8 +1,8 @@
 // src/pages/background/llmService.test.ts
+/* global setTimeout */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { LLMService } from './llmService';
-import { apiConfig } from './config';
 
 // Mock the config
 vi.mock('./config', () => ({
@@ -17,17 +17,20 @@ vi.mock('./config', () => ({
 }));
 
 // Mock AbortController with proper signal interface
-vi.stubGlobal('AbortController', class MockAbortController {
-  signal = {
-    aborted: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(),
-  };
-  abort() {
-    this.signal.aborted = true;
+vi.stubGlobal(
+  'AbortController',
+  class MockAbortController {
+    signal = {
+      aborted: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    };
+    abort() {
+      this.signal.aborted = true;
+    }
   }
-});
+);
 
 // Mock fetch
 const mockFetch = vi.fn();
@@ -35,9 +38,9 @@ vi.stubGlobal('fetch', mockFetch);
 
 describe('LLMService', () => {
   let service: LLMService;
-  let mockOnChunk: ReturnType<typeof vi.fn>;
-  let mockOnEnd: ReturnType<typeof vi.fn>;
-  let mockOnError: ReturnType<typeof vi.fn>;
+  let mockOnChunk: (chunk: string) => void;
+  let mockOnEnd: (fullResponse: string) => void;
+  let mockOnError: (error: { code: string; message: string }) => void;
 
   const createReadableStream = (chunks: string[]): ReadableStream<Uint8Array> => {
     let index = 0;
@@ -66,7 +69,9 @@ describe('LLMService', () => {
     service.abort();
   });
 
-  const createMockReader = (chunks: Uint8Array[]): { reader: { read: () => Promise<{ done: boolean; value: Uint8Array }> } } => {
+  const createMockReader = (
+    chunks: Uint8Array[]
+  ): { reader: { read: () => Promise<{ done: boolean; value: Uint8Array }> } } => {
     let index = 0;
     const reader = {
       read: async () => {
@@ -110,10 +115,10 @@ describe('LLMService', () => {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer test-api-key',
-            'Accept': 'text/event-stream',
+            Authorization: 'Bearer test-api-key',
+            Accept: 'text/event-stream',
           },
-        }),
+        })
       );
 
       const fetchCall = mockFetch.mock.calls[0];
@@ -252,16 +257,6 @@ describe('LLMService', () => {
       const chunks = sseData.map((s) => new TextEncoder().encode(s));
       const { reader } = createMockReader(chunks);
 
-      let resolveOnEnd: (value: string) => void;
-      const onEndPromise = new Promise<string>((resolve) => {
-        resolveOnEnd = resolve;
-      });
-
-      const wrappedOnEnd = (fullResponse: string) => {
-        mockOnEnd(fullResponse);
-        resolveOnEnd(fullResponse);
-      };
-
       const mockResponse = {
         ok: true,
         status: 200,
@@ -277,11 +272,11 @@ describe('LLMService', () => {
         text: 'Hello',
         url: 'https://example.com',
         onChunk: mockOnChunk,
-        onEnd: wrappedOnEnd,
+        onEnd: mockOnEnd,
         onError: mockOnError,
       });
 
-      // Use setTimeout to give the async operation time to complete
+      // Wait for the async operation to complete
       await new Promise((resolve) => setTimeout(resolve, 500));
 
       expect(mockOnEnd).toHaveBeenCalledWith('Hello World');
@@ -312,9 +307,6 @@ describe('LLMService', () => {
 
   describe('abort', () => {
     it('should set currentRequest to null after abort', () => {
-      // Create an abort controller
-      const controller = new AbortController();
-
       // Directly test abort behavior
       service.abort();
       // After abort, calling abort again should be safe
@@ -323,13 +315,8 @@ describe('LLMService', () => {
 
     it('should abort previous request when new request is made', async () => {
       // First request - will never complete because we don't resolve
-      let resolveFirstRead: () => void;
-      const firstReadPromise = new Promise<void>((resolve) => {
-        resolveFirstRead = resolve;
-      });
-
       const firstStream = new ReadableStream<Uint8Array>({
-        pull(controller) {
+        pull() {
           // Don't close, just wait
         },
       });

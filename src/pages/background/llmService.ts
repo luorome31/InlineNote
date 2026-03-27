@@ -1,4 +1,5 @@
 // src/pages/background/llmService.ts
+/* global fetch, setTimeout */
 
 import type { ErrorCode } from './messageTypes';
 import { apiConfig } from './config';
@@ -54,9 +55,7 @@ export class LLMService implements LLMServiceInterface {
     });
 
     // 构建 messages
-    const userContent = prompt
-      ? `原文：${text}\n\n${prompt}`
-      : `请简洁地解释以下内容：${text}`;
+    const userContent = prompt ? `原文：${text}\n\n${prompt}` : `请简洁地解释以下内容：${text}`;
 
     const messages = [
       { role: 'system' as const, content: apiConfig.systemPrompt },
@@ -80,7 +79,7 @@ export class LLMService implements LLMServiceInterface {
     requestBody: object,
     onChunk: (chunk: string) => void,
     onEnd: (fullResponse: string) => void,
-    onError: (error: { code: ErrorCode; message: string }) => void,
+    onError: (error: { code: ErrorCode; message: string }) => void
   ): Promise<void> {
     const controller = this.currentRequest;
     if (!controller) return;
@@ -92,8 +91,8 @@ export class LLMService implements LLMServiceInterface {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiConfig.apiKey}`,
-          'Accept': 'text/event-stream',
+          Authorization: `Bearer ${apiConfig.apiKey}`,
+          Accept: 'text/event-stream',
         },
         body: JSON.stringify(requestBody),
         signal: controller.signal,
@@ -139,7 +138,7 @@ export class LLMService implements LLMServiceInterface {
     body: ReadableStream<Uint8Array>,
     onChunk: (chunk: string) => void,
     onEnd: (fullResponse: string) => void,
-    onError: (error: { code: ErrorCode; message: string }) => void,
+    onError: (error: { code: ErrorCode; message: string }) => void
   ): Promise<void> {
     const parser = new SSEParser();
     const reader = body.getReader();
@@ -175,7 +174,12 @@ export class LLMService implements LLMServiceInterface {
         await this.delayChunk(msg, onChunk);
       }
 
-      console.log('[LLMService] SSE stream completed. Total chunks:', chunkCount, 'Full response length:', fullResponse.length);
+      console.log(
+        '[LLMService] SSE stream completed. Total chunks:',
+        chunkCount,
+        'Full response length:',
+        fullResponse.length
+      );
       onEnd(fullResponse);
     } catch (error) {
       onError({

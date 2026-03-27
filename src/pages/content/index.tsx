@@ -23,19 +23,22 @@ function createNoteCard(targetElement: HTMLElement, originalText: string, pageUr
 
   // Send PROCESS_TEXT message to Background to trigger LLM request
   console.log('[ContentScript] Sending PROCESS_TEXT request for:', originalText.slice(0, 50));
-  chrome.runtime.sendMessage({
-    type: 'PROCESS_TEXT',
-    direction: 'to-background',
-    payload: {
-      text: originalText,
-      url: pageUrl,
-    },
-  }).then(() => {
-    console.log('[ContentScript] PROCESS_TEXT request sent successfully');
-  }).catch((err) => {
-    console.error('[ContentScript] Failed to send PROCESS_TEXT:', err);
-    noteCard?.showError('发送请求失败: ' + err.message);
-  });
+  chrome.runtime
+    .sendMessage({
+      type: 'PROCESS_TEXT',
+      direction: 'to-background',
+      payload: {
+        text: originalText,
+        url: pageUrl,
+      },
+    })
+    .then(() => {
+      console.log('[ContentScript] PROCESS_TEXT request sent successfully');
+    })
+    .catch((err) => {
+      console.error('[ContentScript] Failed to send PROCESS_TEXT:', err);
+      noteCard?.showError('发送请求失败: ' + err.message);
+    });
 }
 
 // Message types from Background (defined locally since content script can't import from background)
@@ -57,7 +60,7 @@ interface ErrorMsg {
 type ContentMessage = StreamChunk | StreamEnd | ErrorMsg;
 
 // Listen for messages from Background
-chrome.runtime.onMessage.addListener((message: ContentMessage, _sender, _sendResponse) => {
+chrome.runtime.onMessage.addListener((message: ContentMessage) => {
   console.log('[ContentScript] Message received from Background:', message.type);
   if (message.type === 'STREAM_CHUNK') {
     console.log('[ContentScript] STREAM_CHUNK:', message.payload.chunk.slice(0, 30));
@@ -104,7 +107,11 @@ function SelectionDisplay() {
     // Create NoteCard on Alt+Click (Alt+N shortcut will be implemented in T014)
     const handleMouseDown = (e: MouseEvent) => {
       if (e.altKey && selectedBlockRef.current) {
-        createNoteCard(selectedBlockRef.current.element, selectedBlockRef.current.text, window.location.href);
+        createNoteCard(
+          selectedBlockRef.current.element,
+          selectedBlockRef.current.text,
+          window.location.href
+        );
       }
     };
 

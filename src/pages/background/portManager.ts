@@ -81,6 +81,11 @@ class PortManager {
   getConnectedTabs(): number[] {
     return Array.from(this.ports.keys());
   }
+
+  // 仅供测试使用：重置内部状态
+  _resetForTesting(): void {
+    this.ports.clear();
+  }
 }
 
 // 单例导出
