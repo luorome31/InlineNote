@@ -55,7 +55,7 @@
     {
       "id": "T014",
       "description": "快捷键体系：定义 Alt+N 创建笔记、Escape 取消、Ctrl+S 导出当前页",
-      "status": "pending",
+      "status": "passed",
       "priority": "high",
       "dependencies": ["T002", "T004"]
     },
