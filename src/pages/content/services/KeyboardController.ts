@@ -1,33 +1,36 @@
 // src/pages/content/services/KeyboardController.ts
 
 export interface KeyboardControllerOptions {
-  onEscape: () => void;
-  onExportShortcut: () => void;
+  onEscape: () => boolean;
+  onExportShortcut: () => boolean | Promise<boolean>;
 }
 
 export class KeyboardController {
   private options: KeyboardControllerOptions;
   private boundKeyDown: ((e: KeyboardEvent) => void) | null = null;
-  private isModalOpen = false;
 
   constructor(options: KeyboardControllerOptions) {
     this.options = options;
   }
 
-  private handleKeyDown(e: KeyboardEvent): void {
+  private async handleKeyDown(e: KeyboardEvent): Promise<void> {
     // Escape: 关闭卡片/模态框
     if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      this.options.onEscape();
+      const handled = this.options.onEscape();
+      if (handled) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
       return;
     }
 
     // Ctrl+S: 导出预览
     if (e.ctrlKey && e.key === 's') {
-      e.preventDefault();
-      e.stopPropagation();
-      this.options.onExportShortcut();
+      const handled = await this.options.onExportShortcut();
+      if (handled) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
       return;
     }
   }

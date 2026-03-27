@@ -54,6 +54,7 @@ export class HighlightController {
    */
   clearHighlight(): void {
     this.removeHighlightLayer();
+    this.lastRect = null;
   }
 
   private handleKeyDown(e: KeyboardEvent): void {

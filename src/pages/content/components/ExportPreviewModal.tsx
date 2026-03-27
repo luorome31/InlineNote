@@ -14,6 +14,8 @@ export class ExportPreviewModal {
   private options: ExportPreviewModalOptions;
   private host: HTMLDivElement | null = null;
   private shadow: ShadowRoot | null = null;
+  private previousFocus: HTMLElement | null = null;
+  private confirmButton: HTMLButtonElement | null = null;
 
   constructor(options: ExportPreviewModalOptions) {
     this.options = options;
@@ -22,6 +24,9 @@ export class ExportPreviewModal {
   mount(): void {
     if (this.host) return;
 
+    // Store previous focus for restoration on unmount
+    this.previousFocus = document.activeElement as HTMLElement;
+
     this.host = document.createElement('div');
     this.host.className = '__inlinenote_export_modal_host';
     this.host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647;';
@@ -29,6 +34,11 @@ export class ExportPreviewModal {
     document.body.appendChild(this.host);
     this.shadow = this.host.attachShadow({ mode: 'open' });
     this.render();
+
+    // Focus the confirm button after mount for accessibility
+    if (this.confirmButton) {
+      this.confirmButton.focus();
+    }
   }
 
   unmount(): void {
@@ -36,6 +46,11 @@ export class ExportPreviewModal {
       this.host.remove();
       this.host = null;
       this.shadow = null;
+    }
+    // Restore previous focus
+    if (this.previousFocus) {
+      this.previousFocus.focus();
+      this.previousFocus = null;
     }
   }
 
@@ -147,6 +162,9 @@ export class ExportPreviewModal {
 
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'modal-title');
 
     const content = document.createElement('div');
     content.className = 'modal-content';
@@ -157,6 +175,7 @@ export class ExportPreviewModal {
 
     const title = document.createElement('span');
     title.className = 'modal-title';
+    title.id = 'modal-title';
     title.textContent = '导出笔记预览';
 
     const closeBtn = document.createElement('button');
@@ -218,6 +237,7 @@ export class ExportPreviewModal {
     confirmBtn.className = 'btn btn-confirm';
     confirmBtn.textContent = '下载 Markdown';
     confirmBtn.addEventListener('click', () => this.options.onConfirm());
+    this.confirmButton = confirmBtn;
 
     footer.appendChild(cancelBtn);
     footer.appendChild(confirmBtn);

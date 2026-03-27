@@ -16,8 +16,10 @@ let exportModal: ExportPreviewModal | null = null;
 let currentPageNotes: NoteData[] = [];
 
 // Module-level refs for keyboard handler access
-let highlightRef: React.RefObject<HighlightController | null>;
-let selectedBlockRef: React.RefObject<SelectedBlock | null>;
+let highlightRef: React.RefObject<HighlightController | null> =
+  React.createRef<HighlightController | null>();
+let selectedBlockRef: React.RefObject<SelectedBlock | null> =
+  React.createRef<SelectedBlock | null>();
 let setSelectedBlockExternal: ((value: SelectedBlock | null) => void) | null = null;
 
 async function loadPageNotes(): Promise<NoteData[]> {
@@ -54,30 +56,38 @@ function downloadMarkdown(content: string, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-function handleEscape(): void {
-  // 关闭卡片
-  if (noteCard) {
-    noteCard.unmount();
-    noteCard = null;
-  }
+function handleEscape(): boolean {
   // 关闭导出模态框
   if (exportModal) {
     exportModal.unmount();
     exportModal = null;
+    // 清除高亮
+    highlightRef.current?.clearHighlight();
+    // 清除选中状态
+    selectedBlockRef.current = null;
+    setSelectedBlockExternal?.(null);
+    return true;
   }
-  // 清除高亮
-  highlightRef.current?.clearHighlight();
-  // 清除选中状态
-  selectedBlockRef.current = null;
-  setSelectedBlockExternal?.(null);
+  // 关闭卡片
+  if (noteCard) {
+    noteCard.unmount();
+    noteCard = null;
+    // 清除高亮
+    highlightRef.current?.clearHighlight();
+    // 清除选中状态
+    selectedBlockRef.current = null;
+    setSelectedBlockExternal?.(null);
+    return true;
+  }
+  return false;
 }
 
-async function handleExportShortcut(): Promise<void> {
+async function handleExportShortcut(): Promise<boolean> {
   // 如果已打开模态框，先关闭
   if (exportModal) {
     exportModal.unmount();
     exportModal = null;
-    return;
+    return true;
   }
 
   // 读取当前页笔记
@@ -105,6 +115,7 @@ async function handleExportShortcut(): Promise<void> {
     },
   });
   exportModal.mount();
+  return true;
 }
 
 function createNoteCard(targetElement: HTMLElement, originalText: string, pageUrl: string) {
@@ -190,10 +201,6 @@ function SelectionDisplay() {
   const selectorRef = React.useRef<ElementSelector | null>(null);
 
   React.useEffect(() => {
-    // Initialize module-level refs
-    highlightRef = highlightRef || React.createRef<HighlightController | null>();
-    selectedBlockRef = selectedBlockRef || React.createRef<SelectedBlock | null>();
-
     // Register setSelectedBlock for keyboard handler access
     setSelectedBlockExternal = setSelectedBlock;
 
@@ -217,7 +224,7 @@ function SelectionDisplay() {
     });
     keyboardController.start();
 
-    // Create NoteCard on Alt+Click (Alt+N shortcut will be implemented in T014)
+    // Create NoteCard on Alt+Click
     const handleMouseDown = (e: MouseEvent) => {
       if (e.altKey && selectedBlockRef.current) {
         createNoteCard(

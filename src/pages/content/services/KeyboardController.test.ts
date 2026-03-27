@@ -9,11 +9,11 @@ describe('KeyboardController', () => {
   type Mock = ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    onEscape = vi.fn();
-    onExport = vi.fn();
+    onEscape = vi.fn(() => true);
+    onExport = vi.fn(() => true);
     controller = new KeyboardController({
-      onEscape: onEscape as () => void,
-      onExportShortcut: onExport as () => void,
+      onEscape: onEscape as () => boolean,
+      onExportShortcut: onExport as () => boolean,
     });
   });
 
@@ -29,12 +29,25 @@ describe('KeyboardController', () => {
       expect(onEscape).toHaveBeenCalledTimes(1);
     });
 
-    it('should prevent default Escape behavior', () => {
+    it('should prevent default when onEscape returns true', () => {
       controller.start();
       const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
       const preventDefault = vi.spyOn(event, 'preventDefault');
       document.dispatchEvent(event);
       expect(preventDefault).toHaveBeenCalled();
+    });
+
+    it('should NOT prevent default when onEscape returns false', () => {
+      onEscape = vi.fn(() => false);
+      controller = new KeyboardController({
+        onEscape: onEscape as () => boolean,
+        onExportShortcut: onExport as () => boolean,
+      });
+      controller.start();
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+      const preventDefault = vi.spyOn(event, 'preventDefault');
+      document.dispatchEvent(event);
+      expect(preventDefault).not.toHaveBeenCalled();
     });
   });
 
@@ -46,11 +59,12 @@ describe('KeyboardController', () => {
       expect(onExport).toHaveBeenCalledTimes(1);
     });
 
-    it('should prevent default save behavior', () => {
+    it('should prevent default when onExportShortcut returns true', async () => {
       controller.start();
       const event = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true });
       const preventDefault = vi.spyOn(event, 'preventDefault');
       document.dispatchEvent(event);
+      await Promise.resolve(); // Wait for async handler to complete
       expect(preventDefault).toHaveBeenCalled();
     });
 
