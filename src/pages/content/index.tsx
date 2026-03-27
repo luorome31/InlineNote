@@ -23,7 +23,7 @@ let setSelectedBlockExternal: ((value: SelectedBlock | null) => void) | null = n
 async function loadPageNotes(): Promise<NoteData[]> {
   return new Promise((resolve) => {
     chrome.storage.local.get(['pageNotes'], (result) => {
-      const allNotes = result.pageNotes || {};
+      const allNotes = (result.pageNotes || {}) as Record<string, { notes: NoteData[] }>;
       const pageUrl = window.location.href;
       const pageData = allNotes[pageUrl];
       resolve(pageData?.notes || []);

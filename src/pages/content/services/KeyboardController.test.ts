@@ -2,16 +2,18 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { KeyboardController } from './KeyboardController';
 
 describe('KeyboardController', () => {
-  let onEscape: ReturnType<typeof vi.fn>;
-  let onExport: ReturnType<typeof vi.fn>;
+  let onEscape: Mock;
+  let onExport: Mock;
   let controller: KeyboardController;
+
+  type Mock = ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     onEscape = vi.fn();
     onExport = vi.fn();
     controller = new KeyboardController({
-      onEscape,
-      onExportShortcut: onExport,
+      onEscape: onEscape as () => void,
+      onExportShortcut: onExport as () => void,
     });
   });
 
