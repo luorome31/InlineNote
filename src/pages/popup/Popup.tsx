@@ -1,24 +1,166 @@
-import React from 'react';
-import logo from '@assets/img/logo.svg';
+import React, { useState, useEffect } from 'react';
+import '@pages/popup/popup.css';
+import { ExportPreviewModal } from '@pages/content/components/ExportPreviewModal';
+import type { NoteData } from '@pages/background/messageTypes';
+import type { PromptTemplate, StorageSchema } from '@pages/background/storage.types';
+import { PROVIDERS, DEFAULT_PROMPTS } from '@pages/background/storage.types';
+
+const STORAGE_KEYS: (keyof StorageSchema)[] = ['apiKeys', 'prompts', 'selectedProvider', 'selectedPromptId'];
 
 export default function Popup() {
+  const [provider, setProvider] = useState<string>('DeepSeek');
+  const [prompts, setPrompts] = useState<PromptTemplate[]>(DEFAULT_PROMPTS);
+  const [selectedPromptId, setSelectedPromptId] = useState<string>('default-summary');
+  const [notes, setNotes] = useState<NoteData[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // Load settings from storage
+    chrome.storage.local.get(STORAGE_KEYS, (result) => {
+      if (result.selectedProvider) setProvider(result.selectedProvider);
+      if (result.prompts?.length) setPrompts(result.prompts);
+      if (result.selectedPromptId) setSelectedPromptId(result.selectedPromptId);
+    });
+
+    // Get current tab notes
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      if (tabs[0]?.id) {
+        chrome.tabs.sendMessage(tabs[0].id, { type: 'GET_NOTES' }, (response) => {
+          if (response?.notes) {
+            setNotes(response.notes);
+          }
+          setLoading(false);
+        });
+      } else {
+        setLoading(false);
+      }
+    });
+  }, []);
+
+  const handleProviderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const newProvider = e.target.value;
+    setProvider(newProvider);
+    chrome.storage.local.set({ selectedProvider: newProvider });
+  };
+
+  const handlePromptChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const newPromptId = e.target.value;
+    setSelectedPromptId(newPromptId);
+    chrome.storage.local.set({ selectedPromptId: newPromptId });
+  };
+
+  const handleExport = () => {
+    if (notes.length === 0) return;
+
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const modal = new ExportPreviewModal({
+        notes,
+        pageUrl: tabs[0]?.url || '',
+        pageTitle: tabs[0]?.title || 'Notes',
+        onConfirm: () => {
+          downloadMarkdown(notes, tabs[0]?.title || 'notes');
+          modal.unmount();
+        },
+        onCancel: () => modal.unmount(),
+      });
+      modal.mount();
+    });
+  };
+
+  const downloadMarkdown = (notes: NoteData[], pageTitle: string) => {
+    const content = notes
+      .map((note) => {
+        const quote = note.originalText.length > 100
+          ? note.originalText.slice(0, 100) + '...'
+          : note.originalText;
+        return `> ${quote}\n\n${note.aiResponse}`;
+      })
+      .join('\n\n---\n\n');
+
+    const blob = new Blob([`# ${pageTitle}\n\n${content}`], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${pageTitle.replace(/[^a-z0-9]/gi, '_')}_notes.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const selectedPrompt = prompts.find((p) => p.id === selectedPromptId);
+
   return (
-    <div className="absolute top-0 left-0 right-0 bottom-0 text-center h-full p-3 bg-gray-800">
-      <header className="flex flex-col items-center justify-center text-white">
-        <img src={logo} className="h-36 pointer-events-none animate-spin-slow" alt="logo" />
-        <p>
-          Edit <code>src/pages/popup/Popup.jsx</code> and save to reload.
-        </p>
-        <a
-          className="text-blue-400"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
+    <div className="popup-container">
+      <div className="select-group">
+        <label className="select-label" htmlFor="provider-select">
+          Provider
+        </label>
+        <select
+          id="provider-select"
+          className="select-input"
+          value={provider}
+          onChange={handleProviderChange}
+          aria-label="Select LLM Provider"
         >
-          Learn React!
-        </a>
-        <p>Popup styled with TailwindCSS!</p>
-      </header>
+          {PROVIDERS.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="select-group">
+        <label className="select-label" htmlFor="prompt-select">
+          Prompt Template
+        </label>
+        <select
+          id="prompt-select"
+          className="select-input"
+          value={selectedPromptId}
+          onChange={handlePromptChange}
+          aria-label="Select Prompt Template"
+        >
+          {prompts.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {loading ? (
+        <div className="empty-state">Loading...</div>
+      ) : (
+        <>
+          <button
+            className="export-btn"
+            onClick={handleExport}
+            disabled={notes.length === 0}
+            aria-label="Export notes"
+          >
+            <svg
+              className="export-icon"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            Export
+          </button>
+          {notes.length === 0 ? (
+            <div className="note-count">No notes for this page</div>
+          ) : (
+            <div className="note-count">{notes.length} note{notes.length !== 1 ? 's' : ''} on this page</div>
+          )}
+        </>
+      )}
     </div>
   );
 }
