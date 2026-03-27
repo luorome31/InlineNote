@@ -49,6 +49,14 @@ export class HighlightController {
     }
   }
 
+  /**
+   * 清除高亮（图层），供外部调用（如 Escape 取消时）
+   */
+  clearHighlight(): void {
+    this.removeHighlightLayer();
+    this.lastRect = null;
+  }
+
   private handleKeyDown(e: KeyboardEvent): void {
     if (e.key === 'Alt') {
       this.createHighlightLayer();
