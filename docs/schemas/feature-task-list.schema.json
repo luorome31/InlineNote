@@ -28,7 +28,7 @@
           },
           "status": {
             "type": "string",
-            "enum": ["pending", "in_progress", "passed"]
+            "enum": ["pending", "in_progress", "passed", "later"]
           },
           "priority": {
             "type": "string",
