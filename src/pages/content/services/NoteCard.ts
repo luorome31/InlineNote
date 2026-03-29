@@ -24,9 +24,12 @@ export class NoteCard {
   private _inThinkBlock: boolean = false; // State machine: currently inside <think> block
   private _streaming: boolean = false; // Track if currently streaming
   private _renderScheduled: boolean = false; // Track if render is scheduled
-  private _showThinkContent: boolean = false; // Cached setting for filtering (default: false = hide think)
+  private _showThinkContent: boolean = true; // Cached setting for filtering (default: true = show think)
   private _initialized: boolean = false; // Whether setting has been loaded
   private _tagPendingBuffer: string = ''; // Buffer for characters that might be part of a tag
+  private _storageListener:
+    | ((changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => void)
+    | null = null;
 
   constructor(options: NoteCardOptions) {
     this.options = options;
@@ -44,6 +47,43 @@ export class NoteCard {
 
     this.shadow = this.host.attachShadow({ mode: 'open' });
     this.render();
+
+    // Listen for runtime changes to showThinkContent
+    this._storageListener = (
+      changes: { [key: string]: chrome.storage.StorageChange },
+      areaName: string
+    ) => {
+      if (areaName !== 'local' || !changes.showThinkContent) return;
+
+      const newValue = changes.showThinkContent.newValue !== false;
+      const aiResponseEl = this.shadow?.querySelector('.ai-response');
+
+      if (!aiResponseEl) {
+        this._showThinkContent = newValue;
+        return;
+      }
+
+      if (this._aiBuffer) {
+        if (!this._showThinkContent && newValue) {
+          // Was hiding, now showing - copy full buffer to display
+          this._displayBuffer = this._aiBuffer;
+        } else if (this._showThinkContent && !newValue) {
+          // Was showing, now hiding - filter buffer
+          this.reprocessBufferForThinkFilter();
+        }
+      }
+
+      this._showThinkContent = newValue;
+
+      // Immediately re-render
+      const bufferToRender = this._showThinkContent ? this._aiBuffer : this._displayBuffer;
+      if (bufferToRender) {
+        const html = marked.parse(bufferToRender) as string;
+        aiResponseEl.innerHTML = sanitizeHtml(html, this._showThinkContent);
+      }
+    };
+
+    chrome.storage.onChanged.addListener(this._storageListener);
   }
 
   private render(): void {
@@ -215,6 +255,10 @@ export class NoteCard {
   }
 
   unmount(): void {
+    if (this._storageListener) {
+      chrome.storage.onChanged.removeListener(this._storageListener);
+      this._storageListener = null;
+    }
     if (this.host) {
       this.host.remove();
       this.host = null;
@@ -303,7 +347,10 @@ export class NoteCard {
             // Normal text mode
             if (char === '<' || this._tagPendingBuffer.length > 0) {
               this._tagPendingBuffer += char;
-              if (this._tagPendingBuffer === '<think>' || this._tagPendingBuffer === '<cognition>') {
+              if (
+                this._tagPendingBuffer === '<think>' ||
+                this._tagPendingBuffer === '<cognition>'
+              ) {
                 this._inThinkBlock = true;
                 this._tagPendingBuffer = '';
               } else if (
@@ -320,7 +367,10 @@ export class NoteCard {
           } else {
             // Inside think block mode
             this._tagPendingBuffer += char;
-            if (this._tagPendingBuffer.endsWith('</think>') || this._tagPendingBuffer.endsWith('</cognition>')) {
+            if (
+              this._tagPendingBuffer.endsWith('</think>') ||
+              this._tagPendingBuffer.endsWith('</cognition>')
+            ) {
               this._inThinkBlock = false;
               this._tagPendingBuffer = '';
             } else if (this._tagPendingBuffer.length > 20) {
@@ -375,10 +425,12 @@ export class NoteCard {
       aiResponse.classList.remove('loading');
       aiResponse.classList.add('completed');
       this._streaming = false;
-      
+
       // Flush any remaining characters in the pending buffer IF they are not a hidden tag prefix
       if (!this._inThinkBlock && this._tagPendingBuffer.length > 0) {
-        const isPrefix = '<think>'.startsWith(this._tagPendingBuffer) || '<cognition>'.startsWith(this._tagPendingBuffer);
+        const isPrefix =
+          '<think>'.startsWith(this._tagPendingBuffer) ||
+          '<cognition>'.startsWith(this._tagPendingBuffer);
         if (!isPrefix) {
           this._displayBuffer += this._tagPendingBuffer;
           this._tagPendingBuffer = '';
@@ -459,7 +511,10 @@ export class NoteCard {
         }
       } else {
         this._tagPendingBuffer += char;
-        if (this._tagPendingBuffer.endsWith('</think>') || this._tagPendingBuffer.endsWith('</cognition>')) {
+        if (
+          this._tagPendingBuffer.endsWith('</think>') ||
+          this._tagPendingBuffer.endsWith('</cognition>')
+        ) {
           this._inThinkBlock = false;
           this._tagPendingBuffer = '';
         } else if (this._tagPendingBuffer.length > 20) {
@@ -471,7 +526,8 @@ export class NoteCard {
     // AND either it's NOT a prefix of a tag we care about, OR the stream has ended.
     if (!this._inThinkBlock && this._tagPendingBuffer.length > 0) {
       const isPrefix =
-        '<think>'.startsWith(this._tagPendingBuffer) || '<cognition>'.startsWith(this._tagPendingBuffer);
+        '<think>'.startsWith(this._tagPendingBuffer) ||
+        '<cognition>'.startsWith(this._tagPendingBuffer);
       if (!isPrefix || !this._streaming) {
         this._displayBuffer += this._tagPendingBuffer;
         this._tagPendingBuffer = '';

@@ -1,35 +1,62 @@
-import { describe, it, expect, beforeEach, vi, beforeAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { NoteCard } from './NoteCard';
 
-// Mock chrome.storage.local
-const mockStorage = {
-  showThinkContent: false,
+// Mutable storage for test control
+let mockShowThinkContent = false;
+let chromeGetSpy: ReturnType<typeof vi.spyOn> | undefined;
+
+// Mock onChanged for storage listener
+const mockOnChanged = {
+  addListener: vi.fn(),
+  removeListener: vi.fn(),
 };
 
-declare const global: { chrome?: unknown };
-
-beforeAll(() => {
-  global.chrome = {
-    storage: {
-      local: {
-        get: vi.fn(
-          (_keys: string[], callback: (result: { showThinkContent?: boolean }) => void) => {
-            callback({ showThinkContent: mockStorage.showThinkContent });
-          }
-        ),
-      },
-    },
+// Type for chrome.storage
+interface ChromeStorage {
+  local: {
+    get: ReturnType<typeof vi.fn>;
+    set?: ReturnType<typeof vi.fn>;
+    remove?: ReturnType<typeof vi.fn>;
   };
-});
+  onChanged?: typeof mockOnChanged;
+}
+
+// Helper to safely access chrome.storage
+function getChromeStorage(): { chrome?: { storage?: ChromeStorage } } {
+  return globalThis as unknown as { chrome?: { storage?: ChromeStorage } };
+}
 
 describe('NoteCard', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     document.body.innerHTML = '<div id="test-target"></div>';
+
+    // Spy on the existing chrome.storage.local.get from setup.ts
+    const chromeStorageLocal = getChromeStorage().chrome?.storage?.local;
+    if (chromeStorageLocal?.get) {
+      chromeGetSpy = vi
+        .spyOn(chromeStorageLocal, 'get')
+        .mockImplementation(
+          (_keys: string[], callback: (result: { showThinkContent?: boolean }) => void) => {
+            callback({ showThinkContent: mockShowThinkContent });
+          }
+        );
+    }
+
+    // Mock chrome.storage.onChanged
+    const chrome = getChromeStorage().chrome;
+    if (chrome?.storage) {
+      chrome.storage.onChanged = mockOnChanged;
+    }
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    chromeGetSpy?.mockRestore();
+    chromeGetSpy = undefined;
+    mockShowThinkContent = false; // Reset for next test
+    mockOnChanged.addListener.mockClear();
+    mockOnChanged.removeListener.mockClear();
   });
 
   it('should create a NoteCard instance', () => {
@@ -322,11 +349,11 @@ describe('NoteCard', () => {
 
   describe('Filtering', () => {
     beforeEach(() => {
-      mockStorage.showThinkContent = false;
+      mockShowThinkContent = false;
     });
 
     it('should show thinking process when showThinkContent is true', async () => {
-      mockStorage.showThinkContent = true;
+      mockShowThinkContent = true;
       const target = document.querySelector('#test-target') as HTMLElement;
       const card = new NoteCard({
         id: 'test-note-1',
