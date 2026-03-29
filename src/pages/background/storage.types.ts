@@ -7,6 +7,8 @@ export interface APIKeyItem {
   url: string;
   key: string;
   displayOrder: number;
+  model?: string; // Optional: provider-specific model (e.g., deepseek-chat, gpt-4)
+  endpoint?: string; // Optional: custom endpoint path (e.g., /v1/chat/completions)
 }
 
 export interface PromptTemplate {

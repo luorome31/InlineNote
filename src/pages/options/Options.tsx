@@ -77,6 +77,8 @@ export default function Options() {
       url: '',
       key: '',
       displayOrder: apiKeys.length,
+      model: '',
+      endpoint: '',
     };
     const updated = [...apiKeys, newKey];
     setApiKeys(updated);
@@ -85,7 +87,7 @@ export default function Options() {
 
   const handleUpdateApiKey = (
     id: string,
-    field: 'provider' | 'name' | 'url' | 'key' | 'displayOrder',
+    field: 'provider' | 'name' | 'url' | 'key' | 'displayOrder' | 'model' | 'endpoint',
     value: string | number
   ) => {
     const updated = apiKeys.map((k) => (k.id === id ? { ...k, [field]: value } : k));
@@ -221,10 +223,28 @@ export default function Options() {
               aria-label="API URL"
             />
             <input
+              type="text"
+              className="key-input"
+              value={item.model || ''}
+              onChange={(e) => handleUpdateApiKey(item.id, 'model', e.target.value)}
+              placeholder="Model (e.g., deepseek-chat)"
+              aria-label="Model"
+            />
+            <input
+              type="text"
+              className="key-input"
+              value={item.endpoint || ''}
+              onChange={(e) => handleUpdateApiKey(item.id, 'endpoint', e.target.value)}
+              placeholder="Endpoint (e.g., /v1/chat/completions)"
+              aria-label="Endpoint"
+            />
+            <input
               type="number"
               className="key-input"
               value={item.displayOrder}
-              onChange={(e) => handleUpdateApiKey(item.id, 'displayOrder', parseInt(e.target.value) || 0)}
+              onChange={(e) =>
+                handleUpdateApiKey(item.id, 'displayOrder', parseInt(e.target.value) || 0)
+              }
               placeholder="Order"
               aria-label="Display order"
             />

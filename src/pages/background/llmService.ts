@@ -44,11 +44,26 @@ export class LLMService implements LLMServiceInterface {
   // services in future MV3 architecture review.
   private currentRequest: AbortController | null = null;
 
+  /**
+   * 获取 provider 默认的 model 和 endpoint
+   */
+  private getProviderDefaults(provider: string): { model: string; endpoint: string } {
+    switch (provider) {
+      case 'DeepSeek':
+        return { model: 'deepseek-chat', endpoint: '/chat/completions' };
+      case 'OpenAI':
+        return { model: 'gpt-3.5-turbo', endpoint: '/v1/chat/completions' };
+      case 'Local':
+      default:
+        return { model: 'gpt-3.5-turbo', endpoint: '/v1/chat/completions' };
+    }
+  }
+
   request(params: LLMRequestParams): void {
     // 如果已有请求，先中止
     this.abort();
 
-    const { text, url, prompt, onChunk, onEnd, onError } = params;
+    const { text, prompt, onChunk, onEnd, onError } = params;
     this.currentRequest = new AbortController();
 
     // 从 storage 读取配置
@@ -71,6 +86,11 @@ export class LLMService implements LLMServiceInterface {
           return;
         }
 
+        // 获取 model 和 endpoint（优先使用 APIKeyItem 中的值，否则使用 provider 默认值）
+        const defaults = this.getProviderDefaults(selectedProvider);
+        const model = apiKeyItem.model || defaults.model;
+        const endpoint = apiKeyItem.endpoint || defaults.endpoint;
+
         // 根据 selectedPromptId 查找对应的 PromptTemplate
         const promptTemplate = prompts.find((p: PromptTemplate) => p.id === selectedPromptId);
 
@@ -88,15 +108,23 @@ export class LLMService implements LLMServiceInterface {
 
         // 构建请求体
         const requestBody = {
-          model: 'deepseek-chat',
+          model,
           messages,
           stream: true,
           temperature: 0.7,
           max_tokens: 1000,
         };
 
-        // 发起请求，使用配置的 URL
-        this.executeRequest(apiKeyItem.url, apiKeyItem.key, requestBody, onChunk, onEnd, onError);
+        // 发起请求，使用配置的 URL 和 endpoint
+        this.executeRequest(
+          apiKeyItem.url,
+          apiKeyItem.key,
+          endpoint,
+          requestBody,
+          onChunk,
+          onEnd,
+          onError
+        );
       }
     );
   }
@@ -104,6 +132,7 @@ export class LLMService implements LLMServiceInterface {
   private async executeRequest(
     baseURL: string,
     apiKey: string,
+    endpoint: string,
     requestBody: object,
     onChunk: (chunk: string) => void,
     onEnd: (fullResponse: string) => void,
@@ -113,7 +142,7 @@ export class LLMService implements LLMServiceInterface {
     if (!controller) return;
 
     try {
-      const response = await fetch(`${baseURL}/chat/completions`, {
+      const response = await fetch(`${baseURL}${endpoint}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
