@@ -45,5 +45,64 @@ export const DEFAULT_PROMPTS: PromptTemplate[] = [
 ];
 
 // Provider 服务商/品牌列表
-export const PROVIDERS = ['OpenAI', 'DeepSeek', 'SiliconFlow', 'TogetherAI', 'Ollama', 'Custom'] as const;
+export const PROVIDERS = [
+  'OpenAI',
+  'DeepSeek',
+  'SiliconFlow',
+  'TogetherAI',
+  'Ollama',
+  'Custom',
+] as const;
 export type Provider = (typeof PROVIDERS)[number];
+
+// Provider 默认配置
+export interface ProviderConfig {
+  name: string;
+  url: string;
+  model: string;
+  endpoint: string;
+}
+
+export const PROVIDER_DEFAULTS: Record<string, ProviderConfig> = {
+  OpenAI: {
+    name: 'OpenAI',
+    url: 'https://api.openai.com',
+    model: 'gpt-3.5-turbo',
+    endpoint: '/v1/chat/completions',
+  },
+  DeepSeek: {
+    name: 'DeepSeek',
+    url: 'https://api.deepseek.com',
+    model: 'deepseek-chat',
+    endpoint: '/chat/completions',
+  },
+  SiliconFlow: {
+    name: 'SiliconFlow',
+    url: 'https://api.siliconflow.cn',
+    model: 'deepseek-chat',
+    endpoint: '/v1/chat/completions',
+  },
+  TogetherAI: {
+    name: 'TogetherAI',
+    url: 'https://api.together.xyz',
+    model: 'meta-llama/Llama-3-70b-chat',
+    endpoint: '/v1/chat/completions',
+  },
+  Ollama: {
+    name: 'Ollama',
+    url: 'http://localhost:11434',
+    model: 'llama3',
+    endpoint: '/api/chat',
+  },
+  Custom: {
+    name: 'Custom',
+    url: '',
+    model: '',
+    endpoint: '/v1/chat/completions',
+  },
+};
+
+// 判断是否为内置 provider 类型
+export const isBuiltInProvider = (provider: string): boolean => {
+  return ['OpenAI', 'DeepSeek', 'SiliconFlow', 'TogetherAI', 'Ollama'].includes(provider);
+};

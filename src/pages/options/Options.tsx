@@ -2,7 +2,11 @@
 /* global fetch */
 import React, { useState, useEffect } from 'react';
 import type { APIKeyItem, PromptTemplate, StorageSchema } from '@pages/background/storage.types';
-import { DEFAULT_PROMPTS } from '@pages/background/storage.types';
+import {
+  DEFAULT_PROMPTS,
+  PROVIDER_DEFAULTS,
+  isBuiltInProvider,
+} from '@pages/background/storage.types';
 
 const STORAGE_KEYS: (keyof StorageSchema)[] = [
   'apiKeys',
@@ -57,61 +61,9 @@ const RefreshIcon = () => (
   </svg>
 );
 
-// Provider 默认配置
-interface ProviderConfig {
-  name: string;
-  url: string;
-  model: string;
-  endpoint: string;
-}
-
-const PROVIDER_DEFAULTS: Record<string, ProviderConfig> = {
-  OpenAI: {
-    name: 'OpenAI',
-    url: 'https://api.openai.com',
-    model: 'gpt-3.5-turbo',
-    endpoint: '/v1/chat/completions',
-  },
-  DeepSeek: {
-    name: 'DeepSeek',
-    url: 'https://api.deepseek.com',
-    model: 'deepseek-chat',
-    endpoint: '/chat/completions',
-  },
-  SiliconFlow: {
-    name: 'SiliconFlow',
-    url: 'https://api.siliconflow.cn',
-    model: 'deepseek-chat',
-    endpoint: '/v1/chat/completions',
-  },
-  TogetherAI: {
-    name: 'TogetherAI',
-    url: 'https://api.together.xyz',
-    model: 'meta-llama/Llama-3-70b-chat',
-    endpoint: '/v1/chat/completions',
-  },
-  Ollama: {
-    name: 'Ollama',
-    url: 'http://localhost:11434',
-    model: 'llama3',
-    endpoint: '/api/chat',
-  },
-  Custom: {
-    name: 'Custom',
-    url: '',
-    model: '',
-    endpoint: '/v1/chat/completions',
-  },
-};
-
 // 根据 provider 获取默认配置
-const getDefaultsForProvider = (provider: string): ProviderConfig => {
+const getDefaultsForProvider = (provider: string) => {
   return PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS['Custom'];
-};
-
-// 判断是否为内置provider类型
-const isBuiltInProvider = (provider: string): boolean => {
-  return ['OpenAI', 'DeepSeek', 'SiliconFlow', 'TogetherAI', 'Ollama'].includes(provider);
 };
 
 export default function Options() {
@@ -133,8 +85,9 @@ export default function Options() {
   // Get list of already added provider names
   const addedProviderNames = apiKeys.map((k) => k.name.toLowerCase());
   // Built-in providers that haven't been added yet
-  const availableBuiltIn = ['OpenAI', 'DeepSeek', 'SiliconFlow', 'TogetherAI', 'Ollama']
-    .filter((p) => !addedProviderNames.includes(p.toLowerCase()));
+  const availableBuiltIn = ['OpenAI', 'DeepSeek', 'SiliconFlow', 'TogetherAI', 'Ollama'].filter(
+    (p) => !addedProviderNames.includes(p.toLowerCase())
+  );
 
   useEffect(() => {
     chrome.storage.local.get(STORAGE_KEYS, (result: Partial<StorageSchema>) => {
@@ -148,6 +101,16 @@ export default function Options() {
       }
     });
   }, []);
+
+  // Auto-resize prompt textareas on mount
+  useEffect(() => {
+    const textareas = document.querySelectorAll('.template-textarea');
+    textareas.forEach((textarea) => {
+      const el = textarea as HTMLTextAreaElement;
+      el.style.height = 'auto';
+      el.style.height = el.scrollHeight + 'px';
+    });
+  }, [prompts]);
 
   const saveToStorage = (updates: Partial<StorageSchema>) => {
     chrome.storage.local.set(updates);
@@ -245,23 +208,31 @@ export default function Options() {
     setUnsavedChanges((prev) => ({ ...prev, [id]: true }));
   };
 
-  const handleTestApiKey = async (id: string, provider: string, url: string, key: string) => {
+  const handleTestApiKey = async (
+    id: string,
+    provider: string,
+    url: string,
+    key: string,
+    model?: string,
+    endpoint?: string
+  ) => {
     if (!key || !url) return;
     setKeyValidation((prev) => ({ ...prev, [id]: 'testing' }));
 
     try {
+      // 优先使用用户配置的 model/endpoint，否则使用 provider 默认值
       const defaults = getDefaultsForProvider(provider);
-      const endpoint = defaults.endpoint;
-      const model = defaults.model;
+      const actualModel = model || defaults.model;
+      const actualEndpoint = endpoint || defaults.endpoint;
 
-      const response = await fetch(`${url}${endpoint}`, {
+      const response = await fetch(`${url}${actualEndpoint}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${key}`,
         },
         body: JSON.stringify({
-          model: model,
+          model: actualModel,
           messages: [{ role: 'user', content: 'test' }],
           max_tokens: 10,
         }),
@@ -363,9 +334,7 @@ export default function Options() {
               <div className="provider-card-header">
                 <div className="provider-name-row">
                   <span className="provider-badge">{item.provider}</span>
-                  {item.provider === 'Custom' && (
-                    <span className="custom-badge">Custom</span>
-                  )}
+                  {item.provider === 'Custom' && <span className="custom-badge">Custom</span>}
                   <div className={`key-status ${keyValidation[item.id] || ''}`}>
                     {keyValidation[item.id] === 'valid' && <CheckIcon />}
                     {keyValidation[item.id] === 'invalid' && <XIcon />}
@@ -466,12 +435,30 @@ export default function Options() {
                       className="field-input api-key-input"
                       value={item.key}
                       onChange={(e) => handleUpdateApiKey(item.id, 'key', e.target.value)}
-                      onBlur={() => handleTestApiKey(item.id, item.provider, item.url, item.key)}
+                      onBlur={() =>
+                        handleTestApiKey(
+                          item.id,
+                          item.provider,
+                          item.url,
+                          item.key,
+                          item.model,
+                          item.endpoint
+                        )
+                      }
                       placeholder="sk-..."
                     />
                     <button
                       className="test-btn"
-                      onClick={() => handleTestApiKey(item.id, item.provider, item.url, item.key)}
+                      onClick={() =>
+                        handleTestApiKey(
+                          item.id,
+                          item.provider,
+                          item.url,
+                          item.key,
+                          item.model,
+                          item.endpoint
+                        )
+                      }
                       disabled={!item.key || !item.url}
                     >
                       Test
@@ -543,8 +530,11 @@ export default function Options() {
               rows={3}
             />
             <div className="var-hint">
-              <span className="var-hint-icon">ℹ️</span>
-              Use <code>{'{{text}}'}</code> where you want the selected page text to appear in the prompt
+              <span className="var-hint-icon" aria-hidden="true">
+                ℹ️
+              </span>
+              Use <code>{'{{text}}'}</code> where you want the selected page text to appear in the
+              prompt
             </div>
           </div>
         ))}

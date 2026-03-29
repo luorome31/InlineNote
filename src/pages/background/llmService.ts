@@ -3,6 +3,7 @@
 
 import type { ErrorCode } from './messageTypes';
 import type { APIKeyItem, PromptTemplate, StorageSchema } from './storage.types';
+import { PROVIDER_DEFAULTS } from './storage.types';
 import { SSEParser } from './sseParser';
 
 /**
@@ -44,39 +45,23 @@ export class LLMService implements LLMServiceInterface {
   // services in future MV3 architecture review.
   private currentRequest: AbortController | null = null;
 
-  /**
-   * 获取 provider 默认的 model 和 endpoint
-   */
-  private getProviderDefaults(provider: string): { model: string; endpoint: string } {
-    switch (provider) {
-      case 'OpenAI':
-        return { model: 'gpt-3.5-turbo', endpoint: '/v1/chat/completions' };
-      case 'DeepSeek':
-        return { model: 'deepseek-chat', endpoint: '/chat/completions' };
-      case 'SiliconFlow':
-        return { model: 'deepseek-chat', endpoint: '/v1/chat/completions' };
-      case 'TogetherAI':
-        return { model: 'meta-llama/Llama-3-70b-chat', endpoint: '/v1/chat/completions' };
-      case 'Ollama':
-        return { model: 'llama3', endpoint: '/api/chat' };
-      case 'Custom':
-      default:
-        // Custom 需要用户完全配置 model 和 endpoint
-        return { model: '', endpoint: '/v1/chat/completions' };
-    }
-  }
-
   request(params: LLMRequestParams): void {
     // 如果已有请求，先中止
     this.abort();
 
     const { text, prompt, onChunk, onEnd, onError } = params;
-    this.currentRequest = new AbortController();
+    const controller = new AbortController();
+    this.currentRequest = controller;
 
     // 从 storage 读取配置
     chrome.storage.local.get(
       ['selectedProvider', 'selectedPromptId', 'apiKeys', 'prompts'],
       (storageResult: Partial<StorageSchema>) => {
+        // 检查请求是否已被新请求取代
+        if (this.currentRequest !== controller) {
+          return;
+        }
+
         const selectedProvider = storageResult.selectedProvider || 'DeepSeek';
         const selectedPromptId = storageResult.selectedPromptId || 'default-summary';
         const apiKeys = storageResult.apiKeys || [];
@@ -103,18 +88,18 @@ export class LLMService implements LLMServiceInterface {
         }
 
         // 获取 model 和 endpoint（优先使用 APIKeyItem 中的值，否则使用 provider 默认值）
-        const defaults = this.getProviderDefaults(apiKeyItem.provider);
+        const defaults = PROVIDER_DEFAULTS[apiKeyItem.provider] || PROVIDER_DEFAULTS['Custom'];
         const model = apiKeyItem.model || defaults.model;
         const endpoint = apiKeyItem.endpoint || defaults.endpoint;
 
         // 根据 selectedPromptId 查找对应的 PromptTemplate
         const promptTemplate = prompts.find((p: PromptTemplate) => p.id === selectedPromptId);
 
-        // 构建 messages
+        // 构建 messages - 使用 replaceAll 替换所有 {{text}} 占位符
         const userContent = prompt
           ? `原文：${text}\n\n${prompt}`
           : promptTemplate
-            ? promptTemplate.content.replace('{{text}}', text)
+            ? promptTemplate.content.replaceAll('{{text}}', text)
             : `请简洁地解释以下内容：${text}`;
 
         const messages = [
@@ -137,6 +122,7 @@ export class LLMService implements LLMServiceInterface {
           apiKeyItem.key,
           endpoint,
           requestBody,
+          controller.signal,
           onChunk,
           onEnd,
           onError
@@ -150,13 +136,11 @@ export class LLMService implements LLMServiceInterface {
     apiKey: string,
     endpoint: string,
     requestBody: object,
+    signal: AbortSignal,
     onChunk: (chunk: string) => void,
     onEnd: (fullResponse: string) => void,
     onError: (error: { code: ErrorCode; message: string }) => void
   ): Promise<void> {
-    const controller = this.currentRequest;
-    if (!controller) return;
-
     try {
       const response = await fetch(`${baseURL}${endpoint}`, {
         method: 'POST',
@@ -166,7 +150,7 @@ export class LLMService implements LLMServiceInterface {
           Accept: 'text/event-stream',
         },
         body: JSON.stringify(requestBody),
-        signal: controller.signal,
+        signal,
       });
 
       if (!response.ok) {
@@ -188,7 +172,7 @@ export class LLMService implements LLMServiceInterface {
       }
 
       // 解析 SSE 流
-      await this.parseSSestream(response.body, controller.signal, onChunk, onEnd, onError);
+      await this.parseSSestream(response.body, signal, onChunk, onEnd, onError);
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         // 请求被中止，不触发错误
@@ -199,7 +183,8 @@ export class LLMService implements LLMServiceInterface {
         message: `网络错误: ${error instanceof Error ? error.message : 'Unknown error'}`,
       });
     } finally {
-      if (this.currentRequest === controller) {
+      // Only clear currentRequest if this request's signal is still current
+      if (this.currentRequest?.signal === signal) {
         this.currentRequest = null;
       }
     }
