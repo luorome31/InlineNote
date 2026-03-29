@@ -1,5 +1,5 @@
 // src/pages/options/Options.test.tsx
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import Options from './Options';
 
@@ -115,9 +115,7 @@ describe('Options', () => {
       fireEvent.click(saveButton);
       expect(chrome.storage.local.set).toHaveBeenCalledWith(
         expect.objectContaining({
-          apiKeys: expect.arrayContaining([
-            expect.objectContaining({ key: 'sk-new-key-123' }),
-          ]),
+          apiKeys: expect.arrayContaining([expect.objectContaining({ key: 'sk-new-key-123' })]),
         })
       );
     });
