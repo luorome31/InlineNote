@@ -24,7 +24,7 @@ export class NoteCard {
   private _inThinkBlock: boolean = false; // State machine: currently inside <think> block
   private _streaming: boolean = false; // Track if currently streaming
   private _renderScheduled: boolean = false; // Track if render is scheduled
-  private _showThinkContent: boolean = false; // Cached setting for filtering (default: false = hide think)
+  private _showThinkContent: boolean = true; // Cached setting for filtering (default: true = show think)
   private _initialized: boolean = false; // Whether setting has been loaded
   private _tagBuffer: string = ''; // Partial tag buffer for cross-chunk tag detection
 
