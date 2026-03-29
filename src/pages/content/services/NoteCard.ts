@@ -347,7 +347,13 @@ export class NoteCard {
             // Use display buffer for rendering (filtered or full based on setting)
             const bufferToRender = this._showThinkContent ? this._aiBuffer : this._displayBuffer;
             if (bufferToRender) {
-              const html = marked.parse(bufferToRender) as string;
+              let html = marked.parse(bufferToRender) as string;
+              // Post-process: remove any remaining think tags from HTML output
+              // This handles cases where markdown parser doesn't fully consume the tags
+              if (!this._showThinkContent) {
+                html = html.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '');
+                html = html.replace(/<cognition[^>]*>[\s\S]*?<\/cognition>/gi, '');
+              }
               aiResponse.innerHTML = sanitizeHtml(html);
             }
           }
@@ -376,7 +382,12 @@ export class NoteCard {
       // Final render with markdown parsing - use appropriate buffer
       const bufferToRender = this._showThinkContent ? this._aiBuffer : this._displayBuffer;
       if (bufferToRender) {
-        const html = marked.parse(bufferToRender) as string;
+        let html = marked.parse(bufferToRender) as string;
+        // Post-process: remove any remaining think tags from HTML output
+        if (!this._showThinkContent) {
+          html = html.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '');
+          html = html.replace(/<cognition[^>]*>[\s\S]*?<\/cognition>/gi, '');
+        }
         aiResponse.innerHTML = sanitizeHtml(html);
       }
       // Note: _aiBuffer is NOT cleared here because it's used for export
@@ -461,7 +472,10 @@ export class NoteCard {
     // Re-render with filtered content
     const aiResponseEl = this.shadow?.querySelector('.ai-response');
     if (aiResponseEl && this._displayBuffer) {
-      const html = marked.parse(this._displayBuffer) as string;
+      let html = marked.parse(this._displayBuffer) as string;
+      // Post-process: remove any remaining think tags from HTML output
+      html = html.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '');
+      html = html.replace(/<cognition[^>]*>[\s\S]*?<\/cognition>/gi, '');
       aiResponseEl.innerHTML = sanitizeHtml(html);
     }
   }
