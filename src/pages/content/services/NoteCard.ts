@@ -270,7 +270,12 @@ export class NoteCard {
     if (!this._initialized) {
       this._initialized = true;
       chrome.storage.local.get(['showThinkContent'], (result: { showThinkContent?: boolean }) => {
-        this._showThinkContent = result.showThinkContent !== false; // Default to true (show think content)
+        const newValue = result.showThinkContent !== false; // Default to true
+        // If setting changed from default (true) to false, need to retroactively filter
+        if (this._showThinkContent && !newValue && this._aiBuffer) {
+          this.reprocessBufferForThinkFilter();
+        }
+        this._showThinkContent = newValue;
       });
     }
 
@@ -400,5 +405,54 @@ export class NoteCard {
    */
   getAIResponse(): string {
     return this._aiBuffer;
+  }
+
+  /**
+   * Reprocess the AI buffer to apply think block filtering retroactively
+   * Called when showThinkContent setting changes from true to false
+   */
+  private reprocessBufferForThinkFilter(): void {
+    this._displayBuffer = '';
+    this._inThinkBlock = false;
+    this._tagBuffer = '';
+
+    // Process the full AI buffer through the state machine
+    for (const char of this._aiBuffer) {
+      this._tagBuffer += char;
+
+      // Limit tag buffer size
+      if (this._tagBuffer.length > 8) {
+        this._tagBuffer = this._tagBuffer.slice(-8);
+      }
+
+      // Check if we've entered a think block
+      if (!this._inThinkBlock && this._tagBuffer.endsWith('<think>')) {
+        this._inThinkBlock = true;
+        this._tagBuffer = '';
+        continue;
+      }
+
+      // Check if we've exited a think block
+      if (this._inThinkBlock && this._tagBuffer.endsWith('</think>')) {
+        this._inThinkBlock = false;
+        this._tagBuffer = '';
+        continue;
+      }
+
+      // If we're inside a think block, skip adding to display buffer
+      if (this._inThinkBlock) {
+        continue;
+      }
+
+      // Otherwise, add character to display buffer
+      this._displayBuffer += char;
+    }
+
+    // Re-render with filtered content
+    const aiResponseEl = this.shadow?.querySelector('.ai-response');
+    if (aiResponseEl && this._displayBuffer) {
+      const html = marked.parse(this._displayBuffer) as string;
+      aiResponseEl.innerHTML = sanitizeHtml(html);
+    }
   }
 }
