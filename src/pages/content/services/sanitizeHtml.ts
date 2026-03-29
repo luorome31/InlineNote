@@ -8,7 +8,7 @@
  * Removes script tags, event handlers, dangerous URLs, dangerous tags,
  * and removes think/cognition tags and their content entirely.
  */
-export function sanitizeHtml(html: string): string {
+export function sanitizeHtml(html: string, preserveThink: boolean = false): string {
   let sanitized = html;
   // Remove script tags
   sanitized = sanitized.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
@@ -31,9 +31,11 @@ export function sanitizeHtml(html: string): string {
   sanitized = sanitized.replace(/expression\s*\([^)]*\)/gi, '');
   sanitized = sanitized.replace(/binding\s*:/gi, 'noop:');
   sanitized = sanitized.replace(/url\s*\(['"]javascript:[^'"]*['"]\)/gi, '');
-  // Remove think/cognition tags and their content entirely
-  sanitized = sanitized.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '');
-  sanitized = sanitized.replace(/<cognition[^>]*>[\s\S]*?<\/cognition>/gi, '');
+  // Remove think/cognition tags and their content entirely if not preserved
+  if (!preserveThink) {
+    sanitized = sanitized.replace(/<(?:think|cognition)[^>]*>[\s\S]*?(?:<\/(?:think|cognition)>|$)/gi, '');
+    sanitized = sanitized.replace(/&lt;(?:think|cognition)[^&]*&gt;[\s\S]*?(?:&lt;\/(?:think|cognition)&gt;|$)/gi, '');
+  }
   return sanitized;
 }
 

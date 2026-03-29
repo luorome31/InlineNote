@@ -24,9 +24,9 @@ export class NoteCard {
   private _inThinkBlock: boolean = false; // State machine: currently inside <think> block
   private _streaming: boolean = false; // Track if currently streaming
   private _renderScheduled: boolean = false; // Track if render is scheduled
-  private _showThinkContent: boolean = true; // Cached setting for filtering (default: true = show think)
+  private _showThinkContent: boolean = false; // Cached setting for filtering (default: false = hide think)
   private _initialized: boolean = false; // Whether setting has been loaded
-  private _tagBuffer: string = ''; // Partial tag buffer for cross-chunk tag detection
+  private _tagPendingBuffer: string = ''; // Buffer for characters that might be part of a tag
 
   constructor(options: NoteCardOptions) {
     this.options = options;
@@ -251,7 +251,7 @@ export class NoteCard {
       // Parse markdown to HTML
       this._aiBuffer = markdown;
       const html = marked.parse(markdown) as string;
-      aiResponse.innerHTML = sanitizeHtml(html);
+      aiResponse.innerHTML = sanitizeHtml(html, this._showThinkContent);
     }
   }
 
@@ -265,6 +265,7 @@ export class NoteCard {
    */
   appendAIResponse(chunk: string): void {
     if (!this.shadow) return;
+    this._streaming = true;
 
     // Initialize showThinkContent setting on first chunk
     if (!this._initialized) {
@@ -298,44 +299,42 @@ export class NoteCard {
       // Only filter if showThinkContent is false
       if (!this._showThinkContent) {
         for (const char of chunk) {
-          // Add to tag buffer for partial tag detection
-          this._tagBuffer += char;
-
-          // Limit tag buffer size to max tag length (8 for </think>)
-          if (this._tagBuffer.length > 8) {
-            this._tagBuffer = this._tagBuffer.slice(-8);
+          if (!this._inThinkBlock) {
+            // Normal text mode
+            if (char === '<' || this._tagPendingBuffer.length > 0) {
+              this._tagPendingBuffer += char;
+              if (this._tagPendingBuffer === '<think>' || this._tagPendingBuffer === '<cognition>') {
+                this._inThinkBlock = true;
+                this._tagPendingBuffer = '';
+              } else if (
+                !'<think>'.startsWith(this._tagPendingBuffer) &&
+                !'<cognition>'.startsWith(this._tagPendingBuffer)
+              ) {
+                // Not a partial match anymore, flush pending buffer to display buffer
+                this._displayBuffer += this._tagPendingBuffer;
+                this._tagPendingBuffer = '';
+              }
+            } else {
+              this._displayBuffer += char;
+            }
+          } else {
+            // Inside think block mode
+            this._tagPendingBuffer += char;
+            if (this._tagPendingBuffer.endsWith('</think>') || this._tagPendingBuffer.endsWith('</cognition>')) {
+              this._inThinkBlock = false;
+              this._tagPendingBuffer = '';
+            } else if (this._tagPendingBuffer.length > 20) {
+              // Optimization: don't let pending buffer grow indefinitely in the middle of a long think block
+              // Keep only the last few characters that might be part of a closing tag
+              this._tagPendingBuffer = this._tagPendingBuffer.slice(-15);
+            }
           }
-
-          // Check if we've completed a <think> tag
-          if (!this._inThinkBlock && this._tagBuffer.endsWith('<think>')) {
-            this._inThinkBlock = true;
-            // Clear the tag buffer (we consumed the tag characters)
-            this._tagBuffer = '';
-            continue;
-          }
-
-          // Check if we've completed a </think> tag
-          if (this._inThinkBlock && this._tagBuffer.endsWith('</think>')) {
-            this._inThinkBlock = false;
-            // Clear the tag buffer (we consumed the tag characters)
-            this._tagBuffer = '';
-            continue;
-          }
-
-          // If we're inside a think block, skip adding to display buffer
-          if (this._inThinkBlock) {
-            continue;
-          }
-
-          // Otherwise, add character to display buffer
-          this._displayBuffer += char;
         }
       } else {
         // showThinkContent is true: no filtering, display buffer equals full buffer
         this._displayBuffer = this._aiBuffer;
       }
 
-      this._streaming = true;
       // Remove loading class once we have content
       aiResponse.classList.remove('loading');
 
@@ -350,11 +349,8 @@ export class NoteCard {
               let html = marked.parse(bufferToRender) as string;
               // Post-process: remove any remaining think tags from HTML output
               // This handles cases where markdown parser doesn't fully consume the tags
-              if (!this._showThinkContent) {
-                html = html.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '');
-                html = html.replace(/<cognition[^>]*>[\s\S]*?<\/cognition>/gi, '');
-              }
-              aiResponse.innerHTML = sanitizeHtml(html);
+              // Post-process: remove any remaining think tags from HTML output (handles both literal and encoded)
+              aiResponse.innerHTML = sanitizeHtml(html, this._showThinkContent);
             }
           }
           this._renderScheduled = false;
@@ -379,16 +375,22 @@ export class NoteCard {
       aiResponse.classList.remove('loading');
       aiResponse.classList.add('completed');
       this._streaming = false;
+      
+      // Flush any remaining characters in the pending buffer IF they are not a hidden tag prefix
+      if (!this._inThinkBlock && this._tagPendingBuffer.length > 0) {
+        const isPrefix = '<think>'.startsWith(this._tagPendingBuffer) || '<cognition>'.startsWith(this._tagPendingBuffer);
+        if (!isPrefix) {
+          this._displayBuffer += this._tagPendingBuffer;
+          this._tagPendingBuffer = '';
+        }
+      }
+
       // Final render with markdown parsing - use appropriate buffer
       const bufferToRender = this._showThinkContent ? this._aiBuffer : this._displayBuffer;
       if (bufferToRender) {
         let html = marked.parse(bufferToRender) as string;
-        // Post-process: remove any remaining think tags from HTML output
-        if (!this._showThinkContent) {
-          html = html.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '');
-          html = html.replace(/<cognition[^>]*>[\s\S]*?<\/cognition>/gi, '');
-        }
-        aiResponse.innerHTML = sanitizeHtml(html);
+        // Post-process: remove any remaining think tags (handles both literal and encoded)
+        aiResponse.innerHTML = sanitizeHtml(html, this._showThinkContent);
       }
       // Note: _aiBuffer is NOT cleared here because it's used for export
       // The caller (content script) retrieves content via getAIResponse() before calling finalize
@@ -435,48 +437,52 @@ export class NoteCard {
   private reprocessBufferForThinkFilter(): void {
     this._displayBuffer = '';
     this._inThinkBlock = false;
-    this._tagBuffer = '';
+    this._tagPendingBuffer = '';
 
-    // Process the full AI buffer through the state machine
+    // Process the full AI buffer through the refactored state machine
     for (const char of this._aiBuffer) {
-      this._tagBuffer += char;
-
-      // Limit tag buffer size
-      if (this._tagBuffer.length > 8) {
-        this._tagBuffer = this._tagBuffer.slice(-8);
+      if (!this._inThinkBlock) {
+        if (char === '<' || this._tagPendingBuffer.length > 0) {
+          this._tagPendingBuffer += char;
+          if (this._tagPendingBuffer === '<think>' || this._tagPendingBuffer === '<cognition>') {
+            this._inThinkBlock = true;
+            this._tagPendingBuffer = '';
+          } else if (
+            !'<think>'.startsWith(this._tagPendingBuffer) &&
+            !'<cognition>'.startsWith(this._tagPendingBuffer)
+          ) {
+            this._displayBuffer += this._tagPendingBuffer;
+            this._tagPendingBuffer = '';
+          }
+        } else {
+          this._displayBuffer += char;
+        }
+      } else {
+        this._tagPendingBuffer += char;
+        if (this._tagPendingBuffer.endsWith('</think>') || this._tagPendingBuffer.endsWith('</cognition>')) {
+          this._inThinkBlock = false;
+          this._tagPendingBuffer = '';
+        } else if (this._tagPendingBuffer.length > 20) {
+          this._tagPendingBuffer = this._tagPendingBuffer.slice(-15);
+        }
       }
-
-      // Check if we've entered a think block
-      if (!this._inThinkBlock && this._tagBuffer.endsWith('<think>')) {
-        this._inThinkBlock = true;
-        this._tagBuffer = '';
-        continue;
+    }
+    // Flush any remaining partial tag at the end of buffer if we are not in think block
+    // AND either it's NOT a prefix of a tag we care about, OR the stream has ended.
+    if (!this._inThinkBlock && this._tagPendingBuffer.length > 0) {
+      const isPrefix =
+        '<think>'.startsWith(this._tagPendingBuffer) || '<cognition>'.startsWith(this._tagPendingBuffer);
+      if (!isPrefix || !this._streaming) {
+        this._displayBuffer += this._tagPendingBuffer;
+        this._tagPendingBuffer = '';
       }
-
-      // Check if we've exited a think block
-      if (this._inThinkBlock && this._tagBuffer.endsWith('</think>')) {
-        this._inThinkBlock = false;
-        this._tagBuffer = '';
-        continue;
-      }
-
-      // If we're inside a think block, skip adding to display buffer
-      if (this._inThinkBlock) {
-        continue;
-      }
-
-      // Otherwise, add character to display buffer
-      this._displayBuffer += char;
     }
 
     // Re-render with filtered content
     const aiResponseEl = this.shadow?.querySelector('.ai-response');
     if (aiResponseEl && this._displayBuffer) {
       let html = marked.parse(this._displayBuffer) as string;
-      // Post-process: remove any remaining think tags from HTML output
-      html = html.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '');
-      html = html.replace(/<cognition[^>]*>[\s\S]*?<\/cognition>/gi, '');
-      aiResponseEl.innerHTML = sanitizeHtml(html);
+      aiResponseEl.innerHTML = sanitizeHtml(html, this._showThinkContent);
     }
   }
 }
