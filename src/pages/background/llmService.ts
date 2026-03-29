@@ -2,7 +2,8 @@
 /* global fetch, setTimeout */
 
 import type { ErrorCode } from './messageTypes';
-import { apiConfig } from './config';
+import type { APIKeyItem, PromptTemplate, StorageSchema } from './storage.types';
+import { PROVIDER_DEFAULTS } from './storage.types';
 import { SSEParser } from './sseParser';
 
 /**
@@ -48,65 +49,108 @@ export class LLMService implements LLMServiceInterface {
     // 如果已有请求，先中止
     this.abort();
 
-    const { text, url, prompt, onChunk, onEnd, onError } = params;
-    this.currentRequest = new AbortController();
+    const { text, prompt, onChunk, onEnd, onError } = params;
+    const controller = new AbortController();
+    this.currentRequest = controller;
 
-    if (apiConfig.debug) {
-      console.log('[LLMService] Request started:', {
-        textLength: text.length,
-        url,
-        model: apiConfig.model,
-        baseURL: apiConfig.baseURL,
-      });
-    }
+    // 从 storage 读取配置
+    chrome.storage.local.get(
+      ['selectedProvider', 'selectedPromptId', 'apiKeys', 'prompts'],
+      (storageResult: Partial<StorageSchema>) => {
+        // 检查请求是否已被新请求取代
+        if (this.currentRequest !== controller) {
+          return;
+        }
 
-    // 构建 messages
-    const userContent = prompt ? `原文：${text}\n\n${prompt}` : `请简洁地解释以下内容：${text}`;
+        const selectedProvider = storageResult.selectedProvider || 'DeepSeek';
+        const selectedPromptId = storageResult.selectedPromptId || 'default-summary';
+        const apiKeys = storageResult.apiKeys || [];
+        const prompts = storageResult.prompts || [];
 
-    const messages = [
-      { role: 'system' as const, content: apiConfig.systemPrompt },
-      { role: 'user' as const, content: userContent },
-    ];
+        // 根据 selectedProvider 查找对应的 APIKeyItem
+        // selectedProvider 可能是 id（新格式）或 provider 名称（旧格式，兼容）
+        let apiKeyItem = apiKeys.find((k: APIKeyItem) => k.id === selectedProvider);
+        if (!apiKeyItem) {
+          // 兼容旧格式：selectedProvider 可能是 provider 名称
+          apiKeyItem = apiKeys.find((k: APIKeyItem) => k.provider === selectedProvider);
+        }
+        // 如果还是找不到，使用第一个配置好的 provider
+        if (!apiKeyItem && apiKeys.length > 0) {
+          apiKeyItem = apiKeys[0];
+        }
 
-    // 构建请求体
-    const requestBody = {
-      model: apiConfig.model,
-      messages,
-      stream: true,
-      temperature: apiConfig.temperature,
-      max_tokens: apiConfig.maxTokens,
-    };
+        if (!apiKeyItem || !apiKeyItem.url || !apiKeyItem.key) {
+          onError({
+            code: 'API_ERROR',
+            message: `请在设置页面配置 API Key 和 URL`,
+          });
+          return;
+        }
 
-    // 发起请求
-    this.executeRequest(requestBody, onChunk, onEnd, onError);
+        // 获取 model 和 endpoint（优先使用 APIKeyItem 中的值，否则使用 provider 默认值）
+        const defaults = PROVIDER_DEFAULTS[apiKeyItem.provider] || PROVIDER_DEFAULTS['Custom'];
+        const model = apiKeyItem.model || defaults.model;
+        const endpoint = apiKeyItem.endpoint || defaults.endpoint;
+
+        // 根据 selectedPromptId 查找对应的 PromptTemplate
+        const promptTemplate = prompts.find((p: PromptTemplate) => p.id === selectedPromptId);
+
+        // 构建 messages - 使用 replaceAll 替换所有 {{text}} 占位符
+        const userContent = prompt
+          ? `原文：${text}\n\n${prompt}`
+          : promptTemplate
+            ? promptTemplate.content.replaceAll('{{text}}', text)
+            : `请简洁地解释以下内容：${text}`;
+
+        const messages = [
+          { role: 'system' as const, content: '你是一个专业的助手，请简洁地解释用户提供的内容。' },
+          { role: 'user' as const, content: userContent },
+        ];
+
+        // 构建请求体
+        const requestBody = {
+          model,
+          messages,
+          stream: true,
+          temperature: 0.7,
+          max_tokens: 1000,
+        };
+
+        // 发起请求，使用配置的 URL 和 endpoint
+        this.executeRequest(
+          apiKeyItem.url,
+          apiKeyItem.key,
+          endpoint,
+          requestBody,
+          controller.signal,
+          onChunk,
+          onEnd,
+          onError
+        );
+      }
+    );
   }
 
   private async executeRequest(
+    baseURL: string,
+    apiKey: string,
+    endpoint: string,
     requestBody: object,
+    signal: AbortSignal,
     onChunk: (chunk: string) => void,
     onEnd: (fullResponse: string) => void,
     onError: (error: { code: ErrorCode; message: string }) => void
   ): Promise<void> {
-    const controller = this.currentRequest;
-    if (!controller) return;
-
-    if (apiConfig.debug) {
-      console.log(
-        '[LLMService] Sending fetch request to:',
-        `${apiConfig.baseURL}/chat/completions`
-      );
-    }
-
     try {
-      const response = await fetch(`${apiConfig.baseURL}/chat/completions`, {
+      const response = await fetch(`${baseURL}${endpoint}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiConfig.apiKey}`,
+          Authorization: `Bearer ${apiKey}`,
           Accept: 'text/event-stream',
         },
         body: JSON.stringify(requestBody),
-        signal: controller.signal,
+        signal,
       });
 
       if (!response.ok) {
@@ -128,7 +172,7 @@ export class LLMService implements LLMServiceInterface {
       }
 
       // 解析 SSE 流
-      await this.parseSSestream(response.body, controller.signal, onChunk, onEnd, onError);
+      await this.parseSSestream(response.body, signal, onChunk, onEnd, onError);
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         // 请求被中止，不触发错误
@@ -139,7 +183,8 @@ export class LLMService implements LLMServiceInterface {
         message: `网络错误: ${error instanceof Error ? error.message : 'Unknown error'}`,
       });
     } finally {
-      if (this.currentRequest === controller) {
+      // Only clear currentRequest if this request's signal is still current
+      if (this.currentRequest?.signal === signal) {
         this.currentRequest = null;
       }
     }
@@ -158,27 +203,17 @@ export class LLMService implements LLMServiceInterface {
     let fullResponse = '';
     let chunkCount = 0;
 
-    if (apiConfig.debug) {
-      console.log('[LLMService] SSE stream started parsing');
-    }
-
     try {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
 
         const chunk = decoder.decode(value, { stream: true });
-        if (apiConfig.debug) {
-          console.log('[LLMService] Raw SSE chunk received:', chunk.slice(0, 100));
-        }
         const messages = parser.parse(chunk);
 
         for (const msg of messages) {
           chunkCount++;
           fullResponse += msg;
-          if (apiConfig.debug) {
-            console.log('[LLMService] Parsed message chunk:', chunkCount, msg.slice(0, 50));
-          }
           // 打字机延迟
           await this.delayChunk(msg, signal, onChunk);
         }

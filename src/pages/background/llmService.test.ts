@@ -3,17 +3,41 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { LLMService } from './llmService';
 
-// Mock the config
-vi.mock('./config', () => ({
-  apiConfig: {
-    baseURL: 'https://api.deepseek.com',
-    apiKey: 'test-api-key',
-    model: 'deepseek-chat',
-    maxTokens: 1000,
-    temperature: 0.7,
-    systemPrompt: '你是一个专业的助手，请简洁地解释用户提供的内容。',
+// Mock chrome.storage.local
+const mockStorageData = {
+  selectedProvider: 'DeepSeek',
+  selectedPromptId: 'default-summary',
+  apiKeys: [
+    {
+      id: '1',
+      provider: 'DeepSeek',
+      name: 'DeepSeek API',
+      url: 'https://api.deepseek.com',
+      key: 'test-api-key',
+      displayOrder: 0,
+    },
+  ],
+  prompts: [
+    {
+      id: 'default-summary',
+      name: 'Summary',
+      content: 'Summarize: {{text}}',
+      createdAt: 0,
+      updatedAt: 0,
+    },
+  ],
+};
+
+vi.stubGlobal('chrome', {
+  storage: {
+    local: {
+      get: vi.fn((keys, callback) => {
+        if (callback) callback(mockStorageData);
+      }),
+      set: vi.fn(),
+    },
   },
-}));
+});
 
 // Mock AbortController with proper signal interface
 vi.stubGlobal(
@@ -129,7 +153,7 @@ describe('LLMService', () => {
         max_tokens: 1000,
         messages: expect.arrayContaining([
           { role: 'system', content: '你是一个专业的助手，请简洁地解释用户提供的内容。' },
-          { role: 'user', content: '请简洁地解释以下内容：Hello world' },
+          { role: 'user', content: 'Summarize: Hello world' },
         ]),
       });
     });
@@ -337,6 +361,11 @@ describe('LLMService', () => {
         onError: mockOnError,
       });
 
+      // Wait for the first storage callback to be called and first fetch to be made
+      await vi.waitFor(() => {
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+      });
+
       // Now make a second request
       const mockResponse2 = {
         ok: true,
@@ -354,8 +383,7 @@ describe('LLMService', () => {
         onError: mockOnError,
       });
 
-      // The first request should have been aborted
-      // The second request should proceed normally
+      // Wait for the second fetch to be called
       await vi.waitFor(() => {
         expect(mockFetch).toHaveBeenCalledTimes(2);
       });

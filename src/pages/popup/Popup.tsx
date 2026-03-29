@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { NoteData } from '@pages/background/messageTypes';
-import type { PromptTemplate, StorageSchema } from '@pages/background/storage.types';
+import type { APIKeyItem, PromptTemplate, StorageSchema } from '@pages/background/storage.types';
 import { PROVIDERS, DEFAULT_PROMPTS } from '@pages/background/storage.types';
 import { apiConfig } from '@pages/background/config';
 
@@ -14,6 +14,7 @@ const STORAGE_KEYS: (keyof StorageSchema)[] = [
 
 export default function Popup() {
   const [provider, setProvider] = useState<string>('DeepSeek');
+  const [apiKeys, setApiKeys] = useState<APIKeyItem[]>([]);
   const [prompts, setPrompts] = useState<PromptTemplate[]>(DEFAULT_PROMPTS);
   const [selectedPromptId, setSelectedPromptId] = useState<string>('default-summary');
   const [notes, setNotes] = useState<NoteData[]>([]);
@@ -23,10 +24,20 @@ export default function Popup() {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- used via functional setState update
   const [disabledSites, setDisabledSites] = useState<string[]>([]);
 
+  // Get sorted providers from apiKeys with id, fallback to PROVIDERS
+  const sortedProviderItems = apiKeys.length > 0
+    ? [...apiKeys].sort((a, b) => a.displayOrder - b.displayOrder)
+    : [];
+  // For display, use name; for selection, use id
+  const providerOptions = sortedProviderItems.length > 0
+    ? sortedProviderItems.map((k) => ({ id: k.id, name: k.name }))
+    : PROVIDERS.map((p) => ({ id: p, name: p }));
+
   useEffect(() => {
     // Load settings from storage
     chrome.storage.local.get(STORAGE_KEYS, (result: Partial<StorageSchema>) => {
       if (result.selectedProvider) setProvider(result.selectedProvider);
+      if (result.apiKeys?.length) setApiKeys(result.apiKeys);
       if (result.prompts?.length) setPrompts(result.prompts);
       if (result.selectedPromptId) setSelectedPromptId(result.selectedPromptId);
       if (result.disabledSites) setDisabledSites(result.disabledSites);
@@ -102,9 +113,9 @@ export default function Popup() {
   }, []);
 
   const handleProviderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newProvider = e.target.value;
-    setProvider(newProvider);
-    chrome.storage.local.set({ selectedProvider: newProvider });
+    const newProviderId = e.target.value;
+    setProvider(newProviderId);
+    chrome.storage.local.set({ selectedProvider: newProviderId });
   };
 
   const handlePromptChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -227,9 +238,9 @@ export default function Popup() {
           aria-label="Select LLM Provider"
           disabled={siteDisabled}
         >
-          {PROVIDERS.map((p) => (
-            <option key={p} value={p}>
-              {p}
+          {providerOptions.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
             </option>
           ))}
         </select>
