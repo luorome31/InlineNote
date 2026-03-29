@@ -20,10 +20,13 @@ export class NoteCard {
   private shadow: ShadowRoot | null = null;
   private _collapsed: boolean = false;
   private _aiBuffer: string = ''; // Buffer to accumulate full markdown text (for export)
+  private _displayBuffer: string = ''; // Buffer for filtered display content
+  private _inThinkBlock: boolean = false; // State machine: currently inside <think> block
   private _streaming: boolean = false; // Track if currently streaming
   private _renderScheduled: boolean = false; // Track if render is scheduled
   private _showThinkContent: boolean = true; // Cached setting for filtering (default: true = show think)
   private _initialized: boolean = false; // Whether setting has been loaded
+  private _tagBuffer: string = ''; // Partial tag buffer for cross-chunk tag detection
 
   constructor(options: NoteCardOptions) {
     this.options = options;
@@ -247,11 +250,7 @@ export class NoteCard {
     if (aiResponse) {
       // Parse markdown to HTML
       this._aiBuffer = markdown;
-      let html = marked.parse(markdown) as string;
-      // Post-process: remove think tags if setting is false
-      if (!this._showThinkContent) {
-        html = this.removeThinkTags(html);
-      }
+      const html = marked.parse(markdown) as string;
       aiResponse.innerHTML = sanitizeHtml(html);
     }
   }
@@ -261,17 +260,8 @@ export class NoteCard {
   }
 
   /**
-   * Remove think/cognition tags from HTML
-   */
-  private removeThinkTags(html: string): string {
-    return html
-      .replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '')
-      .replace(/<cognition[^>]*>[\s\S]*?<\/cognition>/gi, '');
-  }
-
-  /**
    * 追加 AI 回复文本（markdown 渲染，节流优化性能）
-   * Simple approach: accumulate full buffer, filter on render based on setting
+   * Implements state machine to filter <think> and </think> tags when showThinkContent is false
    */
   appendAIResponse(chunk: string): void {
     if (!this.shadow) return;
@@ -280,11 +270,22 @@ export class NoteCard {
     if (!this._initialized) {
       this._initialized = true;
       chrome.storage.local.get(['showThinkContent'], (result: { showThinkContent?: boolean }) => {
-        this._showThinkContent = result.showThinkContent !== false; // Default to true
-        // Re-render with current buffer if needed
+        const newValue = result.showThinkContent !== false; // Default to true (show think)
         if (this._aiBuffer) {
-          this.reRender();
+          if (!this._showThinkContent && newValue) {
+            // Was hiding, now showing - copy full buffer to display
+            this._displayBuffer = this._aiBuffer;
+            const aiResponseEl = this.shadow?.querySelector('.ai-response');
+            if (aiResponseEl) {
+              const html = marked.parse(this._displayBuffer) as string;
+              aiResponseEl.innerHTML = sanitizeHtml(html);
+            }
+          } else if (this._showThinkContent && !newValue) {
+            // Was showing, now hiding - filter buffer
+            this.reprocessBufferForThinkFilter();
+          }
         }
+        this._showThinkContent = newValue;
       });
     }
 
@@ -292,6 +293,47 @@ export class NoteCard {
     if (aiResponse) {
       // Add to full buffer (for export)
       this._aiBuffer += chunk;
+
+      // State machine: filter think blocks from display buffer
+      // Only filter if showThinkContent is false
+      if (!this._showThinkContent) {
+        for (const char of chunk) {
+          // Add to tag buffer for partial tag detection
+          this._tagBuffer += char;
+
+          // Limit tag buffer size to max tag length (8 for </think>)
+          if (this._tagBuffer.length > 8) {
+            this._tagBuffer = this._tagBuffer.slice(-8);
+          }
+
+          // Check if we've completed a <think> tag
+          if (!this._inThinkBlock && this._tagBuffer.endsWith('<think>')) {
+            this._inThinkBlock = true;
+            // Clear the tag buffer (we consumed the tag characters)
+            this._tagBuffer = '';
+            continue;
+          }
+
+          // Check if we've completed a </think> tag
+          if (this._inThinkBlock && this._tagBuffer.endsWith('</think>')) {
+            this._inThinkBlock = false;
+            // Clear the tag buffer (we consumed the tag characters)
+            this._tagBuffer = '';
+            continue;
+          }
+
+          // If we're inside a think block, skip adding to display buffer
+          if (this._inThinkBlock) {
+            continue;
+          }
+
+          // Otherwise, add character to display buffer
+          this._displayBuffer += char;
+        }
+      } else {
+        // showThinkContent is true: no filtering, display buffer equals full buffer
+        this._displayBuffer = this._aiBuffer;
+      }
 
       this._streaming = true;
       // Remove loading class once we have content
@@ -301,13 +343,19 @@ export class NoteCard {
       if (!this._renderScheduled) {
         this._renderScheduled = true;
         const scheduleRender = () => {
-          if (this._streaming && this._aiBuffer) {
-            let html = marked.parse(this._aiBuffer) as string;
-            // Post-process: remove think tags if setting is false
-            if (!this._showThinkContent) {
-              html = this.removeThinkTags(html);
+          if (this._streaming) {
+            // Use display buffer for rendering (filtered or full based on setting)
+            const bufferToRender = this._showThinkContent ? this._aiBuffer : this._displayBuffer;
+            if (bufferToRender) {
+              let html = marked.parse(bufferToRender) as string;
+              // Post-process: remove any remaining think tags from HTML output
+              // This handles cases where markdown parser doesn't fully consume the tags
+              if (!this._showThinkContent) {
+                html = html.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '');
+                html = html.replace(/<cognition[^>]*>[\s\S]*?<\/cognition>/gi, '');
+              }
+              aiResponse.innerHTML = sanitizeHtml(html);
             }
-            aiResponse.innerHTML = sanitizeHtml(html);
           }
           this._renderScheduled = false;
         };
@@ -322,21 +370,6 @@ export class NoteCard {
   }
 
   /**
-   * Re-render the current buffer with current settings
-   */
-  private reRender(): void {
-    if (!this.shadow) return;
-    const aiResponse = this.shadow.querySelector('.ai-response');
-    if (aiResponse && this._aiBuffer) {
-      let html = marked.parse(this._aiBuffer) as string;
-      if (!this._showThinkContent) {
-        html = this.removeThinkTags(html);
-      }
-      aiResponse.innerHTML = sanitizeHtml(html);
-    }
-  }
-
-  /**
    * 标记 AI 回复完成（渲染最终markdown）
    */
   finalizeAIResponse(): void {
@@ -346,12 +379,14 @@ export class NoteCard {
       aiResponse.classList.remove('loading');
       aiResponse.classList.add('completed');
       this._streaming = false;
-      // Final render with markdown parsing
-      if (this._aiBuffer) {
-        let html = marked.parse(this._aiBuffer) as string;
-        // Post-process: remove think tags if setting is false
+      // Final render with markdown parsing - use appropriate buffer
+      const bufferToRender = this._showThinkContent ? this._aiBuffer : this._displayBuffer;
+      if (bufferToRender) {
+        let html = marked.parse(bufferToRender) as string;
+        // Post-process: remove any remaining think tags from HTML output
         if (!this._showThinkContent) {
-          html = this.removeThinkTags(html);
+          html = html.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '');
+          html = html.replace(/<cognition[^>]*>[\s\S]*?<\/cognition>/gi, '');
         }
         aiResponse.innerHTML = sanitizeHtml(html);
       }
@@ -391,5 +426,57 @@ export class NoteCard {
    */
   getAIResponse(): string {
     return this._aiBuffer;
+  }
+
+  /**
+   * Reprocess the AI buffer to apply think block filtering retroactively
+   * Called when showThinkContent setting changes from true to false
+   */
+  private reprocessBufferForThinkFilter(): void {
+    this._displayBuffer = '';
+    this._inThinkBlock = false;
+    this._tagBuffer = '';
+
+    // Process the full AI buffer through the state machine
+    for (const char of this._aiBuffer) {
+      this._tagBuffer += char;
+
+      // Limit tag buffer size
+      if (this._tagBuffer.length > 8) {
+        this._tagBuffer = this._tagBuffer.slice(-8);
+      }
+
+      // Check if we've entered a think block
+      if (!this._inThinkBlock && this._tagBuffer.endsWith('<think>')) {
+        this._inThinkBlock = true;
+        this._tagBuffer = '';
+        continue;
+      }
+
+      // Check if we've exited a think block
+      if (this._inThinkBlock && this._tagBuffer.endsWith('</think>')) {
+        this._inThinkBlock = false;
+        this._tagBuffer = '';
+        continue;
+      }
+
+      // If we're inside a think block, skip adding to display buffer
+      if (this._inThinkBlock) {
+        continue;
+      }
+
+      // Otherwise, add character to display buffer
+      this._displayBuffer += char;
+    }
+
+    // Re-render with filtered content
+    const aiResponseEl = this.shadow?.querySelector('.ai-response');
+    if (aiResponseEl && this._displayBuffer) {
+      let html = marked.parse(this._displayBuffer) as string;
+      // Post-process: remove any remaining think tags from HTML output
+      html = html.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '');
+      html = html.replace(/<cognition[^>]*>[\s\S]*?<\/cognition>/gi, '');
+      aiResponseEl.innerHTML = sanitizeHtml(html);
+    }
   }
 }
