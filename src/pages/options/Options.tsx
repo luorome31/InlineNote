@@ -118,7 +118,10 @@ export default function Options() {
 
   useEffect(() => {
     chrome.storage.local.get(STORAGE_KEYS, (result: Partial<StorageSchema>) => {
-      if (result.apiKeys?.length) {
+      // 检查是否有有效的 apiKeys 数组
+      const hasValidApiKeys = Array.isArray(result.apiKeys) && result.apiKeys.length > 0;
+
+      if (hasValidApiKeys) {
         setApiKeys(result.apiKeys);
       } else {
         // 初始化默认 provider 配置
@@ -138,7 +141,10 @@ export default function Options() {
         setApiKeys(initialProviders);
         chrome.storage.local.set({ apiKeys: initialProviders });
       }
-      if (result.prompts?.length) setPrompts(result.prompts);
+
+      if (Array.isArray(result.prompts) && result.prompts.length > 0) {
+        setPrompts(result.prompts);
+      }
     });
   }, []);
 
