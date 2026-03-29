@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "name in manifest.json",
-  "description": "description in manifest.json",
+  "name": "InlineNote",
+  "description": "An inline AI note-taking extension. Hover, press, and get LLM-powered insights seamlessly embedded into your reading flow.",
   "options_ui": {
     "page": "src/pages/options/index.html",
     "open_in_tab": true
@@ -11,9 +11,6 @@
     "default_icon": {
       "32": "icon-32.png"
     }
-  },
-  "chrome_url_overrides": {
-    "newtab": "src/pages/newtab/index.html"
   },
   "icons": {
     "128": "icon-128.png"

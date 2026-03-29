@@ -25,13 +25,13 @@ export default function Popup() {
   const [disabledSites, setDisabledSites] = useState<string[]>([]);
 
   // Get sorted providers from apiKeys with id, fallback to PROVIDERS
-  const sortedProviderItems = apiKeys.length > 0
-    ? [...apiKeys].sort((a, b) => a.displayOrder - b.displayOrder)
-    : [];
+  const sortedProviderItems =
+    apiKeys.length > 0 ? [...apiKeys].sort((a, b) => a.displayOrder - b.displayOrder) : [];
   // For display, use name; for selection, use id
-  const providerOptions = sortedProviderItems.length > 0
-    ? sortedProviderItems.map((k) => ({ id: k.id, name: k.name }))
-    : PROVIDERS.map((p) => ({ id: p, name: p }));
+  const providerOptions =
+    sortedProviderItems.length > 0
+      ? sortedProviderItems.map((k) => ({ id: k.id, name: k.name }))
+      : PROVIDERS.map((p) => ({ id: p, name: p }));
 
   useEffect(() => {
     // Load settings from storage
@@ -188,8 +188,9 @@ export default function Popup() {
 
   return (
     <div className="popup-container">
-      {/* Header with settings */}
+      {/* Header with plugin name and settings */}
       <div className="popup-header">
+        <span className="popup-title">InlineNote</span>
         <button
           className="settings-btn"
           onClick={handleOpenSettings}

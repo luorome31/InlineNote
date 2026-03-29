@@ -14,7 +14,7 @@ export class HighlightController {
     this.highlightLayer.style.cssText = `
       position: fixed;
       pointer-events: none;
-      border: 2px dashed rgba(255, 200, 0, 0.6);
+      border: 2px dashed rgba(96, 165, 250, 0.6);
       border-radius: 4px;
       z-index: 2147483647;
       transition: all 0.1s ease;

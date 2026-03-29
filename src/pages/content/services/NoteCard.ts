@@ -10,6 +10,7 @@ export interface NoteCardOptions {
   id: string;
   originalText: string;
   targetElement: HTMLElement;
+  rect?: { width: number };
   onClose?: (id: string) => void;
 }
 
@@ -43,6 +44,12 @@ export class NoteCard {
   private render(): void {
     if (!this.shadow) return;
 
+    // Calculate dynamic width from rect if provided
+    const rectWidth = this.options.rect?.width;
+    const minWidth = Math.max(200, rectWidth || 0);
+    const maxWidth = Math.min(600, rectWidth || 420);
+    const cardWidth = rectWidth ? `${Math.min(Math.max(rectWidth, minWidth), maxWidth)}px` : '100%';
+
     const style = document.createElement('style');
     style.textContent = `
       .note-card {
@@ -53,10 +60,12 @@ export class NoteCard {
         border: 1px solid rgba(0, 0, 0, 0.12);
         border-radius: 8px;
         box-shadow: none;
-        min-width: 320px;
-        max-width: 420px;
+        width: ${cardWidth};
+        min-width: 200px;
+        max-width: 600px;
         overflow: hidden;
         margin-top: 8px;
+        box-sizing: border-box;
       }
       @media (prefers-color-scheme: dark) {
         .note-card {
