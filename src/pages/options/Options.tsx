@@ -274,6 +274,11 @@ export default function Options() {
     const updated = prompts.filter((p) => p.id !== id);
     setPrompts(updated);
     saveToStorage({ prompts: updated });
+    setPromptUnsavedChanges((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   };
 
   return (
