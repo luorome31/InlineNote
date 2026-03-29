@@ -24,7 +24,7 @@ export class NoteCard {
   private _inThinkBlock: boolean = false; // State machine: currently inside <think> block
   private _streaming: boolean = false; // Track if currently streaming
   private _renderScheduled: boolean = false; // Track if render is scheduled
-  private _showThinkContent: boolean = true; // Cached setting for filtering
+  private _showThinkContent: boolean = false; // Cached setting for filtering (default: false = hide think)
   private _initialized: boolean = false; // Whether setting has been loaded
   private _tagBuffer: string = ''; // Partial tag buffer for cross-chunk tag detection
 
@@ -270,10 +270,20 @@ export class NoteCard {
     if (!this._initialized) {
       this._initialized = true;
       chrome.storage.local.get(['showThinkContent'], (result: { showThinkContent?: boolean }) => {
-        const newValue = result.showThinkContent !== false; // Default to true
-        // If setting changed from default (true) to false, need to retroactively filter
-        if (this._showThinkContent && !newValue && this._aiBuffer) {
-          this.reprocessBufferForThinkFilter();
+        const newValue = result.showThinkContent !== false; // Default to true (show think)
+        if (this._aiBuffer) {
+          if (!this._showThinkContent && newValue) {
+            // Was hiding, now showing - copy full buffer to display
+            this._displayBuffer = this._aiBuffer;
+            const aiResponseEl = this.shadow?.querySelector('.ai-response');
+            if (aiResponseEl) {
+              const html = marked.parse(this._displayBuffer) as string;
+              aiResponseEl.innerHTML = sanitizeHtml(html);
+            }
+          } else if (this._showThinkContent && !newValue) {
+            // Was showing, now hiding - filter buffer
+            this.reprocessBufferForThinkFilter();
+          }
         }
         this._showThinkContent = newValue;
       });

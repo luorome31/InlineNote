@@ -240,7 +240,7 @@ export default function Popup() {
       <div className="site-toggle">
         <span className="site-toggle-label">Show think content</span>
         <button
-          className={`toggle-switch ${showThinkContent ? 'active' : ''}`}
+          className={`toggle-switch ${!showThinkContent ? 'active' : ''}`}
           onClick={handleToggleThink}
           role="switch"
           aria-checked={showThinkContent}
