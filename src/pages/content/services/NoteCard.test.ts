@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi, beforeAll, afterEach } from 'vitest';
 import { NoteCard } from './NoteCard';
 
 // Mock chrome.storage.local
@@ -6,19 +6,30 @@ const mockStorage = {
   showThinkContent: false,
 };
 
-(global as any).chrome = {
-  storage: {
-    local: {
-      get: vi.fn((keys, callback) => {
-        callback({ showThinkContent: mockStorage.showThinkContent });
-      }),
+declare const global: { chrome?: unknown };
+
+beforeAll(() => {
+  global.chrome = {
+    storage: {
+      local: {
+        get: vi.fn(
+          (_keys: string[], callback: (result: { showThinkContent?: boolean }) => void) => {
+            callback({ showThinkContent: mockStorage.showThinkContent });
+          }
+        ),
+      },
     },
-  },
-};
+  };
+});
 
 describe('NoteCard', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     document.body.innerHTML = '<div id="test-target"></div>';
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('should create a NoteCard instance', () => {
@@ -325,11 +336,11 @@ describe('NoteCard', () => {
 
       card.mount();
       card.appendAIResponse('Hello <think>reasoning</think> world');
-      
-      await new Promise(resolve => setTimeout(resolve, 0));
+
+      vi.runAllTimers();
       const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
       card.finalizeAIResponse();
-      
+
       const text = aiResponse?.textContent?.replace(/\s+/g, ' ').trim();
       expect(text).toContain('reasoning');
       expect(text).toBe('Hello reasoning world');
@@ -347,11 +358,11 @@ describe('NoteCard', () => {
       card.appendAIResponse('He');
       card.appendAIResponse('ll');
       card.appendAIResponse('o <th');
-      
-      await new Promise(resolve => setTimeout(resolve, 0));
+
+      vi.runAllTimers();
       const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
       card.finalizeAIResponse();
-      
+
       const text = aiResponse?.textContent?.trim();
       expect(text).not.toContain('<th');
       expect(text).toBe('Hello');
@@ -368,7 +379,7 @@ describe('NoteCard', () => {
       card.mount();
       card.appendAIResponse('Hello <think>thinking</think> world');
       card.finalizeAIResponse();
-      
+
       const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
       const text = aiResponse?.textContent?.replace(/\s+/g, ' ').trim();
       expect(text).not.toContain('<think');
@@ -386,7 +397,7 @@ describe('NoteCard', () => {
       card.mount();
       card.appendAIResponse('Hello <think>secret</think> world');
       card.finalizeAIResponse();
-      
+
       const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
       const html = aiResponse?.innerHTML || '';
       expect(html).not.toContain('&lt;think&gt;');
