@@ -19,9 +19,14 @@ export class NoteCard {
   private host: HTMLDivElement | null = null;
   private shadow: ShadowRoot | null = null;
   private _collapsed: boolean = false;
-  private _aiBuffer: string = ''; // Buffer to accumulate markdown text
+  private _aiBuffer: string = ''; // Buffer to accumulate full markdown text (for export)
+  private _displayBuffer: string = ''; // Buffer for filtered display content
+  private _inThinkBlock: boolean = false; // State machine: currently inside <think> block
   private _streaming: boolean = false; // Track if currently streaming
   private _renderScheduled: boolean = false; // Track if render is scheduled
+  private _showThinkContent: boolean = true; // Cached setting for filtering
+  private _initialized: boolean = false; // Whether setting has been loaded
+  private _tagBuffer: string = ''; // Partial tag buffer for cross-chunk tag detection
 
   constructor(options: NoteCardOptions) {
     this.options = options;
@@ -256,13 +261,65 @@ export class NoteCard {
 
   /**
    * 追加 AI 回复文本（markdown 渲染，节流优化性能）
+   * Implements state machine to filter <think> and </think> tags when showThinkContent is false
    */
   appendAIResponse(chunk: string): void {
     if (!this.shadow) return;
+
+    // Initialize showThinkContent setting on first chunk
+    if (!this._initialized) {
+      this._initialized = true;
+      chrome.storage.local.get(['showThinkContent'], (result: { showThinkContent?: boolean }) => {
+        this._showThinkContent = result.showThinkContent !== false; // Default to true (show think content)
+      });
+    }
+
     const aiResponse = this.shadow.querySelector('.ai-response');
     if (aiResponse) {
-      // Accumulate text in buffer
+      // Add to full buffer (for export)
       this._aiBuffer += chunk;
+
+      // State machine: filter think blocks from display buffer
+      // Only filter if showThinkContent is false
+      if (!this._showThinkContent) {
+        for (const char of chunk) {
+          // Add to tag buffer for partial tag detection
+          this._tagBuffer += char;
+
+          // Limit tag buffer size to max tag length (8 for </think>)
+          if (this._tagBuffer.length > 8) {
+            this._tagBuffer = this._tagBuffer.slice(-8);
+          }
+
+          // Check if we've completed a <think> tag
+          if (!this._inThinkBlock && this._tagBuffer.endsWith('<think>')) {
+            this._inThinkBlock = true;
+            // Clear the tag buffer (we consumed the tag characters)
+            this._tagBuffer = '';
+            continue;
+          }
+
+          // Check if we've completed a </think> tag
+          if (this._inThinkBlock && this._tagBuffer.endsWith('</think>')) {
+            this._inThinkBlock = false;
+            // Clear the tag buffer (we consumed the tag characters)
+            this._tagBuffer = '';
+            continue;
+          }
+
+          // If we're inside a think block, skip adding to display buffer
+          if (this._inThinkBlock) {
+            continue;
+          }
+
+          // Otherwise, add character to display buffer
+          this._displayBuffer += char;
+        }
+      } else {
+        // showThinkContent is true: no filtering, display buffer equals full buffer
+        this._displayBuffer = this._aiBuffer;
+      }
+
       this._streaming = true;
       // Remove loading class once we have content
       aiResponse.classList.remove('loading');
@@ -271,9 +328,13 @@ export class NoteCard {
       if (!this._renderScheduled) {
         this._renderScheduled = true;
         const scheduleRender = () => {
-          if (this._streaming && this._aiBuffer) {
-            const html = marked.parse(this._aiBuffer) as string;
-            aiResponse.innerHTML = sanitizeHtml(html);
+          if (this._streaming) {
+            // Use display buffer for rendering (filtered or full based on setting)
+            const bufferToRender = this._showThinkContent ? this._aiBuffer : this._displayBuffer;
+            if (bufferToRender) {
+              const html = marked.parse(bufferToRender) as string;
+              aiResponse.innerHTML = sanitizeHtml(html);
+            }
           }
           this._renderScheduled = false;
         };
@@ -297,12 +358,14 @@ export class NoteCard {
       aiResponse.classList.remove('loading');
       aiResponse.classList.add('completed');
       this._streaming = false;
-      // Final render with markdown parsing
-      if (this._aiBuffer) {
-        const html = marked.parse(this._aiBuffer) as string;
+      // Final render with markdown parsing - use appropriate buffer
+      const bufferToRender = this._showThinkContent ? this._aiBuffer : this._displayBuffer;
+      if (bufferToRender) {
+        const html = marked.parse(bufferToRender) as string;
         aiResponse.innerHTML = sanitizeHtml(html);
       }
-      this._aiBuffer = '';
+      // Note: _aiBuffer is NOT cleared here because it's used for export
+      // The caller (content script) retrieves content via getAIResponse() before calling finalize
     }
   }
 
