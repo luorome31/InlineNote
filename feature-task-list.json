@@ -83,14 +83,14 @@
     {
       "id": "T020",
       "description": "Options 界面美化：优化布局、配色、输入体验，与 Popup UI 风格统一",
-      "status": "pending",
+      "status": "passed",
       "priority": "medium",
       "dependencies": ["T012"]
     },
     {
       "id": "T019",
       "description": "Options和Popup 配置应用到 LLM 调用：将 chrome.storage.local 中的 selectedProvider/selectedPromptId/apiKeys 实际用于 llmService 的 API 请求",
-      "status": "pending",
+      "status": "passed",
       "priority": "high",
       "dependencies": ["T012"]
     },
