@@ -26,6 +26,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .section-title {
@@ -41,6 +43,39 @@
   width: 20px;
   height: 20px;
   color: #3b82f6;
+}
+
+/* Add Provider Row */
+.add-provider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.add-provider-select {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #1e293b;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  cursor: pointer;
+  min-width: 180px;
+}
+
+.add-provider-select:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+/* Sort Hint */
+.sort-hint {
+  padding: 8px 24px;
+  font-size: 11px;
+  color: #94a3af;
+  background: #f8fafc;
+  border-bottom: 1px solid #f1f5f9;
 }
 
 /* Provider Grid - Card Layout */
@@ -129,6 +164,26 @@
   color: #3b82f6;
 }
 
+.delete-btn {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1px solid #e2e8f0;
+  color: #94a3b8;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 150ms;
+}
+
+.delete-btn:hover {
+  background: #fef2f2;
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
 .provider-card-body {
   display: flex;
   flex-direction: column;
@@ -179,6 +234,13 @@
 
 .field-input::placeholder {
   color: #94a3b8;
+}
+
+/* Order Input */
+.order-input {
+  width: 80px;
+  text-align: center;
+  font-weight: 500;
 }
 
 /* API Key Row */

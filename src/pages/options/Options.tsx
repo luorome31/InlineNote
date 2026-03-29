@@ -115,6 +115,14 @@ export default function Options() {
   const [keyValidation, setKeyValidation] = useState<
     Record<string, 'valid' | 'invalid' | 'testing'>
   >({});
+  const [newProvider, setNewProvider] = useState<string>('');
+
+  // Sort providers by displayOrder
+  const sortedApiKeys = [...apiKeys].sort((a, b) => a.displayOrder - b.displayOrder);
+
+  // Get list of already added providers
+  const addedProviders = apiKeys.map((k) => k.provider);
+  const availableProviders = PROVIDERS.filter((p) => !addedProviders.includes(p));
 
   useEffect(() => {
     chrome.storage.local.get(STORAGE_KEYS, (result: Partial<StorageSchema>) => {
@@ -185,6 +193,32 @@ export default function Options() {
     saveToStorage({ apiKeys: updated });
   };
 
+  const handleAddProvider = () => {
+    if (!newProvider) return;
+    const defaults = getDefaultsForProvider(newProvider);
+    const newApiKey: APIKeyItem = {
+      id: `provider-${newProvider.toLowerCase()}-${Date.now()}`,
+      provider: newProvider,
+      name: defaults.name,
+      url: defaults.url,
+      key: '',
+      displayOrder: apiKeys.length,
+      model: defaults.model,
+      endpoint: defaults.endpoint,
+    };
+    const updated = [...apiKeys, newApiKey];
+    setApiKeys(updated);
+    saveToStorage({ apiKeys: updated });
+    setNewProvider('');
+  };
+
+  const handleUpdateDisplayOrder = (id: string, value: string) => {
+    const order = parseInt(value) || 0;
+    const updated = apiKeys.map((k) => (k.id === id ? { ...k, displayOrder: order } : k));
+    setApiKeys(updated);
+    saveToStorage({ apiKeys: updated });
+  };
+
   const handleTestApiKey = async (id: string, provider: string, url: string, key: string) => {
     if (!key || !url) return;
     setKeyValidation((prev) => ({ ...prev, [id]: 'testing' }));
@@ -249,10 +283,36 @@ export default function Options() {
             <KeyIcon />
             API Keys
           </div>
+          {availableProviders.length > 0 && (
+            <div className="add-provider-row">
+              <select
+                className="add-provider-select"
+                value={newProvider}
+                onChange={(e) => setNewProvider(e.target.value)}
+              >
+                <option value="">Select provider to add...</option>
+                {availableProviders.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="add-btn"
+                onClick={handleAddProvider}
+                disabled={!newProvider}
+              >
+                <PlusIcon />
+                Add
+              </button>
+            </div>
+          )}
         </div>
 
+        <div className="sort-hint">Lower number = higher priority in popup list</div>
+
         <div className="provider-grid">
-          {apiKeys.map((item) => (
+          {sortedApiKeys.map((item) => (
             <div key={item.id} className="provider-card">
               <div className="provider-card-header">
                 <div className="provider-name-row">
@@ -263,11 +323,11 @@ export default function Options() {
                   </div>
                 </div>
                 <button
-                  className="reset-btn"
-                  onClick={() => handleResetToDefaults(item.id, item.provider)}
-                  title="Reset to defaults"
+                  className="delete-btn"
+                  onClick={() => handleDeleteApiKey(item.id)}
+                  title="Delete provider"
                 >
-                  <RefreshIcon />
+                  <TrashIcon />
                 </button>
               </div>
 
@@ -313,6 +373,19 @@ export default function Options() {
                       value={item.endpoint}
                       onChange={(e) => handleUpdateApiKey(item.id, 'endpoint', e.target.value)}
                       placeholder="/v1/chat/completions"
+                    />
+                  </div>
+                </div>
+
+                <div className="field-row">
+                  <div className="field-group">
+                    <label className="field-label">Display Order</label>
+                    <input
+                      type="number"
+                      className="field-input order-input"
+                      value={item.displayOrder}
+                      onChange={(e) => handleUpdateDisplayOrder(item.id, e.target.value)}
+                      min="0"
                     />
                   </div>
                 </div>

@@ -83,11 +83,11 @@ describe('Options', () => {
       });
     });
 
-    it('renders Reset to defaults buttons', async () => {
+    it('renders Delete provider buttons', async () => {
       render(<Options />);
       await waitFor(() => {
-        const resetButtons = screen.getAllByTitle('Reset to defaults');
-        expect(resetButtons).toHaveLength(2);
+        const deleteButtons = screen.getAllByTitle('Delete provider');
+        expect(deleteButtons).toHaveLength(2);
       });
     });
 
