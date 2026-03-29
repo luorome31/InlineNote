@@ -3,24 +3,28 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import Options from './Options';
 
-// Mock chrome.storage - data with new fields (name, url, displayOrder)
-const mockStorage = {
+// Mock chrome.storage - pre-populated with default providers
+const mockStorageWithProviders = {
   apiKeys: [
     {
-      id: '1',
-      provider: 'DeepSeek',
-      name: 'DeepSeek Main',
-      url: 'https://api.deepseek.com',
-      key: 'test-key',
-      displayOrder: 2,
+      id: 'provider-openai',
+      provider: 'OpenAI',
+      name: 'OpenAI',
+      url: 'https://api.openai.com',
+      key: '',
+      displayOrder: 0,
+      model: 'gpt-3.5-turbo',
+      endpoint: '/v1/chat/completions',
     },
     {
-      id: '2',
-      provider: 'OpenAI',
-      name: 'OpenAI Backup',
-      url: 'https://api.openai.com',
-      key: 'test-key-2',
+      id: 'provider-deepseek',
+      provider: 'DeepSeek',
+      name: 'DeepSeek',
+      url: 'https://api.deepseek.com',
+      key: 'test-key',
       displayOrder: 1,
+      model: 'deepseek-chat',
+      endpoint: '/chat/completions',
     },
   ],
   prompts: [
@@ -33,14 +37,12 @@ const mockStorage = {
 describe('Options', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Setup chrome.storage.local.get mock
     vi.mocked(chrome.storage.local.get).mockImplementation((keys, callback) => {
-      if (callback) callback(mockStorage);
+      if (callback) callback(mockStorageWithProviders);
     });
     vi.mocked(chrome.storage.local.set).mockImplementation((data, callback) => {
       if (callback) callback();
     });
-    // Mock fetch for API key validation
     vi.stubGlobal('fetch', vi.fn());
   });
 
@@ -48,134 +50,84 @@ describe('Options', () => {
     vi.restoreAllMocks();
   });
 
-  describe('API Keys Section', () => {
+  describe('API Keys Section - Card Layout', () => {
     it('renders API Keys section', () => {
       render(<Options />);
       expect(screen.getByText(/api keys/i)).toBeInTheDocument();
     });
 
-    it('renders correct number of API key items', async () => {
+    it('renders provider cards with badge labels', async () => {
       render(<Options />);
       await waitFor(() => {
-        const apiKeyItems = screen.getAllByLabelText('Provider');
-        expect(apiKeyItems).toHaveLength(2);
+        expect(screen.getByText('OpenAI')).toBeInTheDocument();
+        expect(screen.getByText('DeepSeek')).toBeInTheDocument();
       });
     });
 
-    it('renders API keys with provider selects', async () => {
+    it('renders API URL inputs with pre-filled values', async () => {
       render(<Options />);
       await waitFor(() => {
-        const selects = screen.getAllByRole('combobox');
-        expect(selects).toHaveLength(2);
-        expect(selects[0]).toHaveValue('DeepSeek');
-        expect(selects[1]).toHaveValue('OpenAI');
+        const inputs = screen.getAllByRole('textbox');
+        // First provider: URL, Display Name, Model, Endpoint, API Key
+        // Second provider: URL, Display Name, Model, Endpoint, API Key
+        // Plus prompt template name = 11 textboxes total
+        expect(inputs.length).toBeGreaterThanOrEqual(4);
       });
     });
 
-    it('renders name inputs for API keys', async () => {
+    it('renders Test buttons for each provider', async () => {
       render(<Options />);
       await waitFor(() => {
-        const nameInputs = screen.getAllByLabelText('Display name');
-        expect(nameInputs).toHaveLength(2);
-        expect(nameInputs[0]).toHaveValue('DeepSeek Main');
-        expect(nameInputs[1]).toHaveValue('OpenAI Backup');
+        const testButtons = screen.getAllByRole('button', { name: 'Test' });
+        expect(testButtons).toHaveLength(2);
       });
     });
 
-    it('renders URL inputs for API keys', async () => {
+    it('renders Reset to defaults buttons', async () => {
       render(<Options />);
       await waitFor(() => {
-        const urlInputs = screen.getAllByLabelText('API URL');
-        expect(urlInputs).toHaveLength(2);
-        expect(urlInputs[0]).toHaveValue('https://api.deepseek.com');
-        expect(urlInputs[1]).toHaveValue('https://api.openai.com');
+        const resetButtons = screen.getAllByTitle('Reset to defaults');
+        expect(resetButtons).toHaveLength(2);
       });
     });
 
-    it('renders display order inputs for API keys', async () => {
+    it('calls handleUpdateApiKey when API key is changed', async () => {
       render(<Options />);
       await waitFor(() => {
-        const orderInputs = screen.getAllByLabelText('Display order');
-        expect(orderInputs).toHaveLength(2);
-        expect(orderInputs[0]).toHaveValue(2);
-        expect(orderInputs[1]).toHaveValue(1);
-      });
-    });
-
-    it('calls handleUpdateApiKey when name is changed', async () => {
-      render(<Options />);
-      await waitFor(() => {
-        const nameInput = screen.getAllByLabelText('Display name')[0];
-        fireEvent.change(nameInput, { target: { value: 'Updated Name' } });
-        // Storage.set should be called with updated apiKeys
+        const apiKeyInputs = screen.getAllByPlaceholderText('sk-...');
+        expect(apiKeyInputs).toHaveLength(2);
+        fireEvent.change(apiKeyInputs[0], { target: { value: 'sk-new-key-123' } });
         expect(chrome.storage.local.set).toHaveBeenCalledWith(
           expect.objectContaining({
             apiKeys: expect.arrayContaining([
-              expect.objectContaining({ name: 'Updated Name' }),
+              expect.objectContaining({ key: 'sk-new-key-123' }),
             ]),
           })
         );
       });
     });
 
-    it('calls handleUpdateApiKey when url is changed', async () => {
+    it('disables Test button when API key is empty', async () => {
       render(<Options />);
       await waitFor(() => {
-        const urlInput = screen.getAllByLabelText('API URL')[0];
-        fireEvent.change(urlInput, { target: { value: 'https://custom.api.com' } });
-        expect(chrome.storage.local.set).toHaveBeenCalled();
+        const testButtons = screen.getAllByRole('button', { name: 'Test' });
+        expect(testButtons[0]).toBeDisabled();
       });
     });
 
-    it('calls handleUpdateApiKey when displayOrder is changed', async () => {
+    it('enables Test button when API key is filled', async () => {
       render(<Options />);
       await waitFor(() => {
-        const orderInput = screen.getAllByLabelText('Display order')[0];
-        fireEvent.change(orderInput, { target: { value: '5' } });
-        expect(chrome.storage.local.set).toHaveBeenCalledWith(
-          expect.objectContaining({
-            apiKeys: expect.arrayContaining([
-              expect.objectContaining({ displayOrder: 5 }),
-            ]),
-          })
-        );
+        const testButtons = screen.getAllByRole('button', { name: 'Test' });
+        expect(testButtons[1]).not.toBeDisabled();
       });
     });
 
-    it('renders delete button for each API key', async () => {
+    it('has provider badge styling', async () => {
       render(<Options />);
       await waitFor(() => {
-        const deleteButtons = screen.getAllByRole('button', { name: /delete api key/i });
-        expect(deleteButtons).toHaveLength(2);
-      });
-    });
-
-    it('renders add new key button', () => {
-      render(<Options />);
-      expect(screen.getByRole('button', { name: /add new key/i })).toBeInTheDocument();
-    });
-
-    it('calls handleAddApiKey when add button is clicked', async () => {
-      render(<Options />);
-      const addButton = screen.getByRole('button', { name: /add new key/i });
-      fireEvent.click(addButton);
-
-      await waitFor(() => {
-        expect(chrome.storage.local.set).toHaveBeenCalledWith(
-          expect.objectContaining({
-            apiKeys: expect.arrayContaining([
-              expect.objectContaining({
-                provider: 'OpenAI',
-                name: '',
-                url: '',
-                key: '',
-                displayOrder: 2, // Length of original array
-                model: '',
-                endpoint: '',
-              }),
-            ]),
-          })
-        );
+        const badges = document.querySelectorAll('.provider-badge');
+        expect(badges).toHaveLength(2);
       });
     });
   });

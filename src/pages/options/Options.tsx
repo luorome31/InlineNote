@@ -51,6 +51,64 @@ const XIcon = () => (
   </svg>
 );
 
+const RefreshIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16" />
+  </svg>
+);
+
+// Provider 默认配置
+interface ProviderConfig {
+  name: string;
+  url: string;
+  model: string;
+  endpoint: string;
+}
+
+const PROVIDER_DEFAULTS: Record<string, ProviderConfig> = {
+  OpenAI: {
+    name: 'OpenAI',
+    url: 'https://api.openai.com',
+    model: 'gpt-3.5-turbo',
+    endpoint: '/v1/chat/completions',
+  },
+  DeepSeek: {
+    name: 'DeepSeek',
+    url: 'https://api.deepseek.com',
+    model: 'deepseek-chat',
+    endpoint: '/chat/completions',
+  },
+  SiliconFlow: {
+    name: 'SiliconFlow',
+    url: 'https://api.siliconflow.cn',
+    model: 'deepseek-chat',
+    endpoint: '/v1/chat/completions',
+  },
+  TogetherAI: {
+    name: 'TogetherAI',
+    url: 'https://api.together.xyz',
+    model: 'meta-llama/Llama-3-70b-chat',
+    endpoint: '/v1/chat/completions',
+  },
+  Ollama: {
+    name: 'Ollama',
+    url: 'http://localhost:11434',
+    model: 'llama3',
+    endpoint: '/api/chat',
+  },
+  Custom: {
+    name: 'Custom',
+    url: '',
+    model: '',
+    endpoint: '/v1/chat/completions',
+  },
+};
+
+// 根据 provider 获取默认配置
+const getDefaultsForProvider = (provider: string): ProviderConfig => {
+  return PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS['Custom'];
+};
+
 export default function Options() {
   const [apiKeys, setApiKeys] = useState<APIKeyItem[]>([]);
   const [prompts, setPrompts] = useState<PromptTemplate[]>(DEFAULT_PROMPTS);
@@ -60,7 +118,26 @@ export default function Options() {
 
   useEffect(() => {
     chrome.storage.local.get(STORAGE_KEYS, (result: Partial<StorageSchema>) => {
-      if (result.apiKeys?.length) setApiKeys(result.apiKeys);
+      if (result.apiKeys?.length) {
+        setApiKeys(result.apiKeys);
+      } else {
+        // 初始化默认 provider 配置
+        const initialProviders: APIKeyItem[] = PROVIDERS.map((provider, index) => {
+          const defaults = getDefaultsForProvider(provider);
+          return {
+            id: `provider-${provider.toLowerCase()}`,
+            provider,
+            name: defaults.name,
+            url: defaults.url,
+            key: '',
+            displayOrder: index,
+            model: defaults.model,
+            endpoint: defaults.endpoint,
+          };
+        });
+        setApiKeys(initialProviders);
+        chrome.storage.local.set({ apiKeys: initialProviders });
+      }
       if (result.prompts?.length) setPrompts(result.prompts);
     });
   }, []);
@@ -69,26 +146,10 @@ export default function Options() {
     chrome.storage.local.set(updates);
   };
 
-  const handleAddApiKey = () => {
-    const newKey: APIKeyItem = {
-      id: `key-${Date.now()}`,
-      provider: PROVIDERS[0],
-      name: '',
-      url: '',
-      key: '',
-      displayOrder: apiKeys.length,
-      model: '',
-      endpoint: '',
-    };
-    const updated = [...apiKeys, newKey];
-    setApiKeys(updated);
-    saveToStorage({ apiKeys: updated });
-  };
-
   const handleUpdateApiKey = (
     id: string,
-    field: 'provider' | 'name' | 'url' | 'key' | 'displayOrder' | 'model' | 'endpoint',
-    value: string | number
+    field: 'key' | 'name' | 'url' | 'model' | 'endpoint',
+    value: string
   ) => {
     const updated = apiKeys.map((k) => (k.id === id ? { ...k, [field]: value } : k));
     setApiKeys(updated);
@@ -101,84 +162,33 @@ export default function Options() {
     saveToStorage({ apiKeys: updated });
   };
 
+  const handleResetToDefaults = (id: string, provider: string) => {
+    const defaults = getDefaultsForProvider(provider);
+    const updated = apiKeys.map((k) =>
+      k.id === id
+        ? {
+            ...k,
+            name: defaults.name,
+            url: defaults.url,
+            model: defaults.model,
+            endpoint: defaults.endpoint,
+          }
+        : k
+    );
+    setApiKeys(updated);
+    saveToStorage({ apiKeys: updated });
+  };
+
   const handleTestApiKey = async (id: string, provider: string, url: string, key: string) => {
-    if (!key) return;
+    if (!key || !url) return;
     setKeyValidation((prev) => ({ ...prev, [id]: 'testing' }));
 
     try {
-      // Determine baseURL based on configured URL or provider fallback
-      let baseURL: string;
-      let endpoint: string;
-      let model: string;
+      const defaults = getDefaultsForProvider(provider);
+      const endpoint = defaults.endpoint;
+      const model = defaults.model;
 
-      if (url) {
-        // Use configured URL with provider defaults
-        baseURL = url;
-        switch (provider) {
-          case 'OpenAI':
-            endpoint = '/v1/chat/completions';
-            model = 'gpt-3.5-turbo';
-            break;
-          case 'DeepSeek':
-            endpoint = '/chat/completions';
-            model = 'deepseek-chat';
-            break;
-          case 'SiliconFlow':
-            endpoint = '/v1/chat/completions';
-            model = 'deepseek-chat';
-            break;
-          case 'TogetherAI':
-            endpoint = '/v1/chat/completions';
-            model = 'meta-llama/Llama-3-70b-chat';
-            break;
-          case 'Ollama':
-            endpoint = '/api/chat';
-            model = 'llama3';
-            break;
-          case 'Custom':
-          default:
-            // Custom needs full configuration
-            endpoint = '/v1/chat/completions';
-            model = 'gpt-3.5-turbo';
-            break;
-        }
-      } else {
-        // Use provider defaults
-        switch (provider) {
-          case 'OpenAI':
-            baseURL = 'https://api.openai.com';
-            endpoint = '/v1/chat/completions';
-            model = 'gpt-3.5-turbo';
-            break;
-          case 'DeepSeek':
-            baseURL = 'https://api.deepseek.com';
-            endpoint = '/chat/completions';
-            model = 'deepseek-chat';
-            break;
-          case 'SiliconFlow':
-            baseURL = 'https://api.siliconflow.cn';
-            endpoint = '/v1/chat/completions';
-            model = 'deepseek-chat';
-            break;
-          case 'TogetherAI':
-            baseURL = 'https://api.together.xyz';
-            endpoint = '/v1/chat/completions';
-            model = 'meta-llama/Llama-3-70b-chat';
-            break;
-          case 'Ollama':
-            baseURL = 'http://localhost:11434';
-            endpoint = '/api/chat';
-            model = 'llama3';
-            break;
-          case 'Custom':
-          default:
-            // Custom requires URL configuration
-            setKeyValidation((prev) => ({ ...prev, [id]: 'invalid' }));
-            return;
-        }
-      }
-
-      const response = await fetch(`${baseURL}${endpoint}`, {
+      const response = await fetch(`${url}${endpoint}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -226,100 +236,105 @@ export default function Options() {
 
   return (
     <div className="page-container">
-      {/* API Keys Section */}
+      {/* API Keys Section - Card Layout */}
       <section className="section-card">
         <div className="section-header">
           <div className="section-title">
             <KeyIcon />
             API Keys
           </div>
-          <button className="add-btn" onClick={handleAddApiKey}>
-            <PlusIcon />
-            Add new key
-          </button>
         </div>
 
-        {apiKeys.map((item) => (
-          <div key={item.id} className="api-key-item">
-            <select
-              className="key-input"
-              value={item.provider}
-              onChange={(e) => handleUpdateApiKey(item.id, 'provider', e.target.value)}
-              aria-label="Provider"
-            >
-              {PROVIDERS.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              className="key-input"
-              value={item.name}
-              onChange={(e) => handleUpdateApiKey(item.id, 'name', e.target.value)}
-              placeholder="Display name..."
-              aria-label="Display name"
-            />
-            <input
-              type="text"
-              className="key-input"
-              value={item.url}
-              onChange={(e) => handleUpdateApiKey(item.id, 'url', e.target.value)}
-              onBlur={() => handleTestApiKey(item.id, item.provider, item.url, item.key)}
-              placeholder="API URL (e.g., https://api.deepseek.com)..."
-              aria-label="API URL"
-            />
-            <input
-              type="text"
-              className="key-input"
-              value={item.model || ''}
-              onChange={(e) => handleUpdateApiKey(item.id, 'model', e.target.value)}
-              placeholder="Model (e.g., deepseek-chat)"
-              aria-label="Model"
-            />
-            <input
-              type="text"
-              className="key-input"
-              value={item.endpoint || ''}
-              onChange={(e) => handleUpdateApiKey(item.id, 'endpoint', e.target.value)}
-              placeholder="Endpoint (e.g., /v1/chat/completions)"
-              aria-label="Endpoint"
-            />
-            <input
-              type="number"
-              className="key-input"
-              value={item.displayOrder}
-              onChange={(e) =>
-                handleUpdateApiKey(item.id, 'displayOrder', parseInt(e.target.value) || 0)
-              }
-              placeholder="Order"
-              aria-label="Display order"
-            />
-            <div className="key-input-wrapper">
-              <input
-                type="password"
-                className="key-input"
-                value={item.key}
-                onChange={(e) => handleUpdateApiKey(item.id, 'key', e.target.value)}
-                onBlur={() => handleTestApiKey(item.id, item.provider, item.url, item.key)}
-                placeholder="Enter API key..."
-                aria-label="API Key"
-              />
+        <div className="provider-grid">
+          {apiKeys.map((item) => (
+            <div key={item.id} className="provider-card">
+              <div className="provider-card-header">
+                <div className="provider-name-row">
+                  <span className="provider-badge">{item.provider}</span>
+                  <div className={`key-status ${keyValidation[item.id] || ''}`}>
+                    {keyValidation[item.id] === 'valid' && <CheckIcon />}
+                    {keyValidation[item.id] === 'invalid' && <XIcon />}
+                  </div>
+                </div>
+                <button
+                  className="reset-btn"
+                  onClick={() => handleResetToDefaults(item.id, item.provider)}
+                  title="Reset to defaults"
+                >
+                  <RefreshIcon />
+                </button>
+              </div>
+
+              <div className="provider-card-body">
+                <div className="field-group">
+                  <label className="field-label">Display Name</label>
+                  <input
+                    type="text"
+                    className="field-input"
+                    value={item.name}
+                    onChange={(e) => handleUpdateApiKey(item.id, 'name', e.target.value)}
+                    placeholder="Display name..."
+                  />
+                </div>
+
+                <div className="field-group">
+                  <label className="field-label">API URL</label>
+                  <input
+                    type="text"
+                    className="field-input"
+                    value={item.url}
+                    onChange={(e) => handleUpdateApiKey(item.id, 'url', e.target.value)}
+                    placeholder="https://api.example.com"
+                  />
+                </div>
+
+                <div className="field-row">
+                  <div className="field-group flex-1">
+                    <label className="field-label">Model</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={item.model}
+                      onChange={(e) => handleUpdateApiKey(item.id, 'model', e.target.value)}
+                      placeholder="gpt-3.5-turbo"
+                    />
+                  </div>
+                  <div className="field-group flex-1">
+                    <label className="field-label">Endpoint</label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={item.endpoint}
+                      onChange={(e) => handleUpdateApiKey(item.id, 'endpoint', e.target.value)}
+                      placeholder="/v1/chat/completions"
+                    />
+                  </div>
+                </div>
+
+                <div className="field-group">
+                  <label className="field-label">API Key</label>
+                  <div className="api-key-row">
+                    <input
+                      type="password"
+                      className="field-input api-key-input"
+                      value={item.key}
+                      onChange={(e) => handleUpdateApiKey(item.id, 'key', e.target.value)}
+                      onBlur={() => handleTestApiKey(item.id, item.provider, item.url, item.key)}
+                      placeholder="sk-..."
+                    />
+                    <button
+                      className="test-btn"
+                      onClick={() => handleTestApiKey(item.id, item.provider, item.url, item.key)}
+                      disabled={!item.key || !item.url}
+                    >
+                      Test
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className={`key-status ${keyValidation[item.id] || ''}`}>
-              {keyValidation[item.id] === 'valid' && <CheckIcon />}
-              {keyValidation[item.id] === 'invalid' && <XIcon />}
-            </div>
-            <button
-              className="delete-btn"
-              onClick={() => handleDeleteApiKey(item.id)}
-              aria-label="Delete API key"
-            >
-              <TrashIcon />
-            </button>
-          </div>
-        ))}
+          ))}
+        </div>
       </section>
 
       {/* Prompt Templates Section */}
