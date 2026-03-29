@@ -112,22 +112,70 @@ export default function Options() {
       let model: string;
 
       if (url) {
-        // Use configured URL
+        // Use configured URL with provider defaults
         baseURL = url;
-        endpoint = '/chat/completions';
-        model = 'deepseek-chat';
-      } else if (provider === 'DeepSeek') {
-        baseURL = 'https://api.deepseek.com';
-        endpoint = '/chat/completions';
-        model = 'deepseek-chat';
-      } else if (provider === 'OpenAI') {
-        baseURL = 'https://api.openai.com';
-        endpoint = '/v1/chat/completions';
-        model = 'gpt-3.5-turbo';
+        switch (provider) {
+          case 'OpenAI':
+            endpoint = '/v1/chat/completions';
+            model = 'gpt-3.5-turbo';
+            break;
+          case 'DeepSeek':
+            endpoint = '/chat/completions';
+            model = 'deepseek-chat';
+            break;
+          case 'SiliconFlow':
+            endpoint = '/v1/chat/completions';
+            model = 'deepseek-chat';
+            break;
+          case 'TogetherAI':
+            endpoint = '/v1/chat/completions';
+            model = 'meta-llama/Llama-3-70b-chat';
+            break;
+          case 'Ollama':
+            endpoint = '/api/chat';
+            model = 'llama3';
+            break;
+          case 'Custom':
+          default:
+            // Custom needs full configuration
+            endpoint = '/v1/chat/completions';
+            model = 'gpt-3.5-turbo';
+            break;
+        }
       } else {
-        // Local provider - skip test
-        setKeyValidation((prev) => ({ ...prev, [id]: 'invalid' }));
-        return;
+        // Use provider defaults
+        switch (provider) {
+          case 'OpenAI':
+            baseURL = 'https://api.openai.com';
+            endpoint = '/v1/chat/completions';
+            model = 'gpt-3.5-turbo';
+            break;
+          case 'DeepSeek':
+            baseURL = 'https://api.deepseek.com';
+            endpoint = '/chat/completions';
+            model = 'deepseek-chat';
+            break;
+          case 'SiliconFlow':
+            baseURL = 'https://api.siliconflow.cn';
+            endpoint = '/v1/chat/completions';
+            model = 'deepseek-chat';
+            break;
+          case 'TogetherAI':
+            baseURL = 'https://api.together.xyz';
+            endpoint = '/v1/chat/completions';
+            model = 'meta-llama/Llama-3-70b-chat';
+            break;
+          case 'Ollama':
+            baseURL = 'http://localhost:11434';
+            endpoint = '/api/chat';
+            model = 'llama3';
+            break;
+          case 'Custom':
+          default:
+            // Custom requires URL configuration
+            setKeyValidation((prev) => ({ ...prev, [id]: 'invalid' }));
+            return;
+        }
       }
 
       const response = await fetch(`${baseURL}${endpoint}`, {

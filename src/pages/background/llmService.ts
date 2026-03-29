@@ -49,13 +49,20 @@ export class LLMService implements LLMServiceInterface {
    */
   private getProviderDefaults(provider: string): { model: string; endpoint: string } {
     switch (provider) {
-      case 'DeepSeek':
-        return { model: 'deepseek-chat', endpoint: '/chat/completions' };
       case 'OpenAI':
         return { model: 'gpt-3.5-turbo', endpoint: '/v1/chat/completions' };
-      case 'Local':
+      case 'DeepSeek':
+        return { model: 'deepseek-chat', endpoint: '/chat/completions' };
+      case 'SiliconFlow':
+        return { model: 'deepseek-chat', endpoint: '/v1/chat/completions' };
+      case 'TogetherAI':
+        return { model: 'meta-llama/Llama-3-70b-chat', endpoint: '/v1/chat/completions' };
+      case 'Ollama':
+        return { model: 'llama3', endpoint: '/api/chat' };
+      case 'Custom':
       default:
-        return { model: 'gpt-3.5-turbo', endpoint: '/v1/chat/completions' };
+        // Custom 需要用户完全配置 model 和 endpoint
+        return { model: '', endpoint: '/v1/chat/completions' };
     }
   }
 

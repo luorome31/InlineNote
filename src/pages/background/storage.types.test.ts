@@ -9,9 +9,12 @@ describe('storage.types', () => {
   });
 
   it('should have valid providers', () => {
-    expect(PROVIDERS).toContain('DeepSeek');
     expect(PROVIDERS).toContain('OpenAI');
-    expect(PROVIDERS).toContain('Local');
+    expect(PROVIDERS).toContain('DeepSeek');
+    expect(PROVIDERS).toContain('SiliconFlow');
+    expect(PROVIDERS).toContain('TogetherAI');
+    expect(PROVIDERS).toContain('Ollama');
+    expect(PROVIDERS).toContain('Custom');
   });
 
   it('should have valid prompt template structure', () => {

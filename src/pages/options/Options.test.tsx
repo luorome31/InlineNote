@@ -165,11 +165,13 @@ describe('Options', () => {
           expect.objectContaining({
             apiKeys: expect.arrayContaining([
               expect.objectContaining({
-                provider: 'DeepSeek',
+                provider: 'OpenAI',
                 name: '',
                 url: '',
                 key: '',
                 displayOrder: 2, // Length of original array
+                model: '',
+                endpoint: '',
               }),
             ]),
           })

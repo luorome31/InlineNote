@@ -23,10 +23,10 @@ const mockStorageWithApiKeys = {
     },
     {
       id: '3',
-      provider: 'Local',
-      name: 'Local LLM',
+      provider: 'Ollama',
+      name: 'Local Ollama',
       url: 'http://localhost:11434',
-      key: 'test-key-local',
+      key: 'test-key-ollama',
       displayOrder: 1,
     },
   ],
@@ -107,11 +107,11 @@ describe('Popup', () => {
         expect(providerSelect).toBeInTheDocument();
 
         // OpenAI should be first (displayOrder: 0)
-        // Local should be second (displayOrder: 1)
+        // Ollama should be second (displayOrder: 1)
         // DeepSeek should be third (displayOrder: 2)
         const options = providerSelect.querySelectorAll('option');
         expect(options[0].value).toBe('OpenAI');
-        expect(options[1].value).toBe('Local');
+        expect(options[1].value).toBe('Ollama');
         expect(options[2].value).toBe('DeepSeek');
       });
     });
@@ -130,11 +130,14 @@ describe('Popup', () => {
         const providerSelect = screen.getByLabelText(/provider/i) as HTMLSelectElement;
         expect(providerSelect).toBeInTheDocument();
 
-        // Should use default PROVIDERS order: DeepSeek, OpenAI, Local
+        // Should use default PROVIDERS order: OpenAI, DeepSeek, SiliconFlow, TogetherAI, Ollama, Custom
         const options = providerSelect.querySelectorAll('option');
-        expect(options[0].value).toBe('DeepSeek');
-        expect(options[1].value).toBe('OpenAI');
-        expect(options[2].value).toBe('Local');
+        expect(options[0].value).toBe('OpenAI');
+        expect(options[1].value).toBe('DeepSeek');
+        expect(options[2].value).toBe('SiliconFlow');
+        expect(options[3].value).toBe('TogetherAI');
+        expect(options[4].value).toBe('Ollama');
+        expect(options[5].value).toBe('Custom');
       });
     });
 

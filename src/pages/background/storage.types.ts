@@ -44,5 +44,6 @@ export const DEFAULT_PROMPTS: PromptTemplate[] = [
   },
 ];
 
-export const PROVIDERS = ['DeepSeek', 'OpenAI', 'Local'] as const;
+// Provider 服务商/品牌列表
+export const PROVIDERS = ['OpenAI', 'DeepSeek', 'SiliconFlow', 'TogetherAI', 'Ollama', 'Custom'] as const;
 export type Provider = (typeof PROVIDERS)[number];
