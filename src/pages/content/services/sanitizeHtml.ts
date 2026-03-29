@@ -6,7 +6,7 @@
 /**
  * Sanitize HTML string for display (e.g., NoteCard).
  * Removes script tags, event handlers, dangerous URLs, dangerous tags,
- * and strips think/cognition tags while keeping their content.
+ * and removes think/cognition tags and their content entirely.
  */
 export function sanitizeHtml(html: string): string {
   let sanitized = html;
@@ -31,9 +31,9 @@ export function sanitizeHtml(html: string): string {
   sanitized = sanitized.replace(/expression\s*\([^)]*\)/gi, '');
   sanitized = sanitized.replace(/binding\s*:/gi, 'noop:');
   sanitized = sanitized.replace(/url\s*\(['"]javascript:[^'"]*['"]\)/gi, '');
-  // Remove think/cognition tags but keep their content
-  sanitized = sanitized.replace(/<think[^>]*>([\s\S]*?)<\/think>/gi, '$1');
-  sanitized = sanitized.replace(/<cognition[^>]*>([\s\S]*?)<\/cognition>/gi, '$1');
+  // Remove think/cognition tags and their content entirely
+  sanitized = sanitized.replace(/<think[^>]*>[\s\S]*?<\/think>/gi, '');
+  sanitized = sanitized.replace(/<cognition[^>]*>[\s\S]*?<\/cognition>/gi, '');
   return sanitized;
 }
 
