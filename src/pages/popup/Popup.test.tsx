@@ -109,10 +109,14 @@ describe('Popup', () => {
         // OpenAI should be first (displayOrder: 0)
         // Ollama should be second (displayOrder: 1)
         // DeepSeek should be third (displayOrder: 2)
+        // Now uses 'id' as value, 'name' as display
         const options = providerSelect.querySelectorAll('option');
-        expect(options[0].value).toBe('OpenAI');
-        expect(options[1].value).toBe('Ollama');
-        expect(options[2].value).toBe('DeepSeek');
+        expect(options[0].textContent).toBe('OpenAI API');
+        expect(options[0].value).toBe('2'); // id='2' (OpenAI)
+        expect(options[1].textContent).toBe('Local Ollama');
+        expect(options[1].value).toBe('3'); // id='3' (Ollama)
+        expect(options[2].textContent).toBe('DeepSeek API');
+        expect(options[2].value).toBe('1'); // id='1' (DeepSeek)
       });
     });
 
@@ -131,12 +135,19 @@ describe('Popup', () => {
         expect(providerSelect).toBeInTheDocument();
 
         // Should use default PROVIDERS order: OpenAI, DeepSeek, SiliconFlow, TogetherAI, Ollama, Custom
+        // When no apiKeys, we use PROVIDERS array with id=name for fallback
         const options = providerSelect.querySelectorAll('option');
+        expect(options[0].textContent).toBe('OpenAI');
         expect(options[0].value).toBe('OpenAI');
+        expect(options[1].textContent).toBe('DeepSeek');
         expect(options[1].value).toBe('DeepSeek');
+        expect(options[2].textContent).toBe('SiliconFlow');
         expect(options[2].value).toBe('SiliconFlow');
+        expect(options[3].textContent).toBe('TogetherAI');
         expect(options[3].value).toBe('TogetherAI');
+        expect(options[4].textContent).toBe('Ollama');
         expect(options[4].value).toBe('Ollama');
+        expect(options[5].textContent).toBe('Custom');
         expect(options[5].value).toBe('Custom');
       });
     });

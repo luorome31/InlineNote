@@ -24,10 +24,14 @@ export default function Popup() {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- used via functional setState update
   const [disabledSites, setDisabledSites] = useState<string[]>([]);
 
-  // Get sorted providers from apiKeys, fallback to PROVIDERS
-  const sortedProviders = apiKeys.length > 0
-    ? [...apiKeys].sort((a, b) => a.displayOrder - b.displayOrder).map((k) => k.provider)
-    : [...PROVIDERS];
+  // Get sorted providers from apiKeys with id, fallback to PROVIDERS
+  const sortedProviderItems = apiKeys.length > 0
+    ? [...apiKeys].sort((a, b) => a.displayOrder - b.displayOrder)
+    : [];
+  // For display, use name; for selection, use id
+  const providerOptions = sortedProviderItems.length > 0
+    ? sortedProviderItems.map((k) => ({ id: k.id, name: k.name }))
+    : PROVIDERS.map((p) => ({ id: p, name: p }));
 
   useEffect(() => {
     // Load settings from storage
@@ -109,9 +113,9 @@ export default function Popup() {
   }, []);
 
   const handleProviderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newProvider = e.target.value;
-    setProvider(newProvider);
-    chrome.storage.local.set({ selectedProvider: newProvider });
+    const newProviderId = e.target.value;
+    setProvider(newProviderId);
+    chrome.storage.local.set({ selectedProvider: newProviderId });
   };
 
   const handlePromptChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -234,9 +238,9 @@ export default function Popup() {
           aria-label="Select LLM Provider"
           disabled={siteDisabled}
         >
-          {sortedProviders.map((p) => (
-            <option key={p} value={p}>
-              {p}
+          {providerOptions.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
             </option>
           ))}
         </select>

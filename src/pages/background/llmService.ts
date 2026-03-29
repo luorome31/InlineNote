@@ -83,18 +83,27 @@ export class LLMService implements LLMServiceInterface {
         const prompts = storageResult.prompts || [];
 
         // 根据 selectedProvider 查找对应的 APIKeyItem
-        const apiKeyItem = apiKeys.find((k: APIKeyItem) => k.provider === selectedProvider);
+        // selectedProvider 可能是 id（新格式）或 provider 名称（旧格式，兼容）
+        let apiKeyItem = apiKeys.find((k: APIKeyItem) => k.id === selectedProvider);
+        if (!apiKeyItem) {
+          // 兼容旧格式：selectedProvider 可能是 provider 名称
+          apiKeyItem = apiKeys.find((k: APIKeyItem) => k.provider === selectedProvider);
+        }
+        // 如果还是找不到，使用第一个配置好的 provider
+        if (!apiKeyItem && apiKeys.length > 0) {
+          apiKeyItem = apiKeys[0];
+        }
 
         if (!apiKeyItem || !apiKeyItem.url || !apiKeyItem.key) {
           onError({
             code: 'API_ERROR',
-            message: `请在设置页面配置 ${selectedProvider} 的 API Key 和 URL`,
+            message: `请在设置页面配置 API Key 和 URL`,
           });
           return;
         }
 
         // 获取 model 和 endpoint（优先使用 APIKeyItem 中的值，否则使用 provider 默认值）
-        const defaults = this.getProviderDefaults(selectedProvider);
+        const defaults = this.getProviderDefaults(apiKeyItem.provider);
         const model = apiKeyItem.model || defaults.model;
         const endpoint = apiKeyItem.endpoint || defaults.endpoint;
 

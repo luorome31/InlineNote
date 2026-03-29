@@ -97,14 +97,29 @@ describe('Options', () => {
         const apiKeyInputs = screen.getAllByPlaceholderText('sk-...');
         expect(apiKeyInputs).toHaveLength(2);
         fireEvent.change(apiKeyInputs[0], { target: { value: 'sk-new-key-123' } });
-        expect(chrome.storage.local.set).toHaveBeenCalledWith(
-          expect.objectContaining({
-            apiKeys: expect.arrayContaining([
-              expect.objectContaining({ key: 'sk-new-key-123' }),
-            ]),
-          })
-        );
+        // Changes are tracked but not auto-saved - Save button should appear
+        const saveButtons = screen.getAllByText('Save');
+        expect(saveButtons).toHaveLength(1);
       });
+    });
+
+    it('saves changes when Save button is clicked', async () => {
+      render(<Options />);
+      await waitFor(() => {
+        const apiKeyInputs = screen.getAllByPlaceholderText('sk-...');
+        expect(apiKeyInputs).toHaveLength(2);
+        fireEvent.change(apiKeyInputs[0], { target: { value: 'sk-new-key-123' } });
+      });
+      // Click Save button
+      const saveButton = screen.getByText('Save');
+      fireEvent.click(saveButton);
+      expect(chrome.storage.local.set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          apiKeys: expect.arrayContaining([
+            expect.objectContaining({ key: 'sk-new-key-123' }),
+          ]),
+        })
+      );
     });
 
     it('disables Test button when API key is empty', async () => {
@@ -152,7 +167,7 @@ describe('Options', () => {
 
     it('renders variable hint', () => {
       render(<Options />);
-      expect(screen.getByText(/variables/i)).toBeInTheDocument();
+      expect(screen.getByText(/use.*where you want.*selected page text/i)).toBeInTheDocument();
       expect(screen.getByText('{{text}}')).toBeInTheDocument();
     });
   });
