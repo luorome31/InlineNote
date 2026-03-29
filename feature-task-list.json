@@ -89,7 +89,7 @@
     },
     {
       "id": "T019",
-      "description": "Options 配置应用到 LLM 调用：将 chrome.storage.local 中的 selectedProvider/selectedPromptId/apiKeys 实际用于 llmService 的 API 请求",
+      "description": "Options和Popup 配置应用到 LLM 调用：将 chrome.storage.local 中的 selectedProvider/selectedPromptId/apiKeys 实际用于 llmService 的 API 请求",
       "status": "pending",
       "priority": "high",
       "dependencies": ["T012"]

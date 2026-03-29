@@ -15,6 +15,8 @@ let keyboardController: KeyboardController | null = null;
 let exportModal: ExportPreviewModal | null = null;
 let currentPageNotes: NoteData[] = [];
 let siteDisabled: boolean = false;
+// Track the noteId of the currently processing note to prevent duplicates
+let processingNoteId: string | null = null;
 
 // Module-level refs for keyboard handler access
 let highlightRef: React.RefObject<HighlightController | null> =
@@ -120,12 +122,23 @@ async function handleExportShortcut(): Promise<boolean> {
 }
 
 function createNoteCard(targetElement: HTMLElement, originalText: string, pageUrl: string) {
+  // Prevent duplicate note cards for the same text being processed
+  if (processingNoteId) {
+    console.log('[ContentScript] Already processing a note, skipping duplicate creation');
+    return;
+  }
+
+  // Generate unique id for this note at creation time
+  const noteId = `note-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  processingNoteId = noteId;
+
   const noteCardInstance = new NoteCard({
+    id: noteId,
     originalText,
     targetElement,
-    onClose: () => {
-      // Remove note from currentPageNotes when closed
-      currentPageNotes = currentPageNotes.filter((n) => n.originalText !== originalText);
+    onClose: (closedNoteId: string) => {
+      // Remove note from currentPageNotes by id
+      currentPageNotes = currentPageNotes.filter((n) => n.id !== closedNoteId);
       console.log('[ContentScript] Note closed, remaining notes:', currentPageNotes.length);
       // Notify popup about note count change
       chrome.runtime
@@ -135,6 +148,10 @@ function createNoteCard(targetElement: HTMLElement, originalText: string, pageUr
       // (not if a newer card has replaced it)
       if (noteCard === noteCardInstance) {
         noteCard = null;
+      }
+      // Clear processing flag when note is closed
+      if (processingNoteId === closedNoteId) {
+        processingNoteId = null;
       }
     },
   });
@@ -222,6 +239,7 @@ chrome.runtime.onMessage.addListener(
       console.log('[ContentScript] STREAM_END');
       // Capture the completed note BEFORE finalize (which clears _aiBuffer)
       if (noteCard) {
+        const noteId = noteCard.getId();
         const originalText = noteCard.getOriginalText();
         const aiResponse = noteCard.getAIResponse();
         console.log(
@@ -231,13 +249,13 @@ chrome.runtime.onMessage.addListener(
           aiResponse.slice(0, 50)
         );
         const noteData: NoteData = {
-          id: `note-${Date.now()}`,
+          id: noteId,
           originalText,
           aiResponse,
           createdAt: Date.now(),
         };
-        // Avoid duplicates
-        const isDuplicate = currentPageNotes.some((n) => n.originalText === noteData.originalText);
+        // Avoid duplicates by checking if note with same id already exists
+        const isDuplicate = currentPageNotes.some((n) => n.id === noteId);
         console.log('[ContentScript] Is duplicate?', isDuplicate);
         if (!isDuplicate) {
           currentPageNotes.push(noteData);
@@ -245,9 +263,13 @@ chrome.runtime.onMessage.addListener(
         }
       }
       noteCard?.finalizeAIResponse();
+      // Clear processing flag
+      processingNoteId = null;
     } else if (message.type === 'ERROR') {
       console.error('[ContentScript] ERROR:', message.payload.code, message.payload.message);
       noteCard?.showError(message.payload.message);
+      // Clear processing flag on error too
+      processingNoteId = null;
     }
   }
 );

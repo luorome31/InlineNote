@@ -1,4 +1,5 @@
 import { marked } from 'marked';
+import { sanitizeHtml } from './sanitizeHtml';
 
 // Configure marked
 marked.setOptions({
@@ -6,9 +7,10 @@ marked.setOptions({
 });
 
 export interface NoteCardOptions {
+  id: string;
   originalText: string;
   targetElement: HTMLElement;
-  onClose?: () => void;
+  onClose?: (id: string) => void;
 }
 
 export class NoteCard {
@@ -170,7 +172,7 @@ export class NoteCard {
     closeBtn.textContent = '✕';
     closeBtn.setAttribute('aria-label', 'Close note');
     closeBtn.addEventListener('click', () => {
-      this.options.onClose?.();
+      this.options.onClose?.(this.options.id);
       this.unmount();
     });
 
@@ -235,37 +237,8 @@ export class NoteCard {
       // Parse markdown to HTML
       this._aiBuffer = markdown;
       const html = marked.parse(markdown) as string;
-      aiResponse.innerHTML = this.sanitizeHtml(html);
+      aiResponse.innerHTML = sanitizeHtml(html);
     }
-  }
-
-  private sanitizeHtml(html: string): string {
-    let sanitized = html;
-    // Remove script tags
-    sanitized = sanitized.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-    // Remove event handlers (onclick, onerror, etc.)
-    sanitized = sanitized.replace(/\s*on\w+="[^"]*"/gi, '');
-    sanitized = sanitized.replace(/\s*on\w+='[^']*'/gi, '');
-    sanitized = sanitized.replace(/\s*on\w+=\{[^}]*\}/gi, '');
-    // Remove javascript: and data: URLs from href/src
-    sanitized = sanitized.replace(/href\s*=\s*["']javascript:[^"']*["']/gi, 'href="#"');
-    sanitized = sanitized.replace(/src\s*=\s*["']javascript:[^"']*["']/gi, 'src=""');
-    sanitized = sanitized.replace(/href\s*=\s*["']data:[^"']*["']/gi, 'href="#"');
-    sanitized = sanitized.replace(/src\s*=\s*["']data:[^"']*["']/gi, 'src=""');
-    // Remove dangerous tags (iframe, svg, object, embed, form)
-    sanitized = sanitized.replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi, '');
-    sanitized = sanitized.replace(/<svg[^>]*>[\s\S]*?<\/svg>/gi, '');
-    sanitized = sanitized.replace(/<object[^>]*>[\s\S]*?<\/object>/gi, '');
-    sanitized = sanitized.replace(/<embed[^>]*>/gi, '');
-    sanitized = sanitized.replace(/<form[^>]*>[\s\S]*?<\/form>/gi, '');
-    // Remove style-based attacks (expression, binding, etc.)
-    sanitized = sanitized.replace(/expression\s*\([^)]*\)/gi, '');
-    sanitized = sanitized.replace(/binding\s*:/gi, 'noop:');
-    sanitized = sanitized.replace(/url\s*\(['"]javascript:[^'"]*['"]\)/gi, '');
-    // Remove think/cognition tags but keep their content
-    sanitized = sanitized.replace(/<think[^>]*>([\s\S]*?)<\/think>/gi, '$1');
-    sanitized = sanitized.replace(/<cognition[^>]*>([\s\S]*?)<\/cognition>/gi, '$1');
-    return sanitized;
   }
 
   getShadowRoot(): ShadowRoot | null {
@@ -291,7 +264,7 @@ export class NoteCard {
         const scheduleRender = () => {
           if (this._streaming && this._aiBuffer) {
             const html = marked.parse(this._aiBuffer) as string;
-            aiResponse.innerHTML = this.sanitizeHtml(html);
+            aiResponse.innerHTML = sanitizeHtml(html);
           }
           this._renderScheduled = false;
         };
@@ -318,7 +291,7 @@ export class NoteCard {
       // Final render with markdown parsing
       if (this._aiBuffer) {
         const html = marked.parse(this._aiBuffer) as string;
-        aiResponse.innerHTML = this.sanitizeHtml(html);
+        aiResponse.innerHTML = sanitizeHtml(html);
       }
       this._aiBuffer = '';
     }
@@ -341,6 +314,13 @@ export class NoteCard {
    */
   getOriginalText(): string {
     return this.options.originalText;
+  }
+
+  /**
+   * 获取笔记 ID
+   */
+  getId(): string {
+    return this.options.id;
   }
 
   /**

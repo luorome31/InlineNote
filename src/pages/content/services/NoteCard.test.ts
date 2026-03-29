@@ -9,6 +9,7 @@ describe('NoteCard', () => {
   it('should create a NoteCard instance', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -18,6 +19,7 @@ describe('NoteCard', () => {
   it('should create shadow root on mount', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -34,6 +36,7 @@ describe('NoteCard', () => {
   it('should insert card after target element', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -48,6 +51,7 @@ describe('NoteCard', () => {
   it('should remove host element on unmount', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -62,6 +66,7 @@ describe('NoteCard', () => {
   it('should update ai-response content', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -77,6 +82,7 @@ describe('NoteCard', () => {
   it('should render markdown on finalize after streaming', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -96,6 +102,7 @@ describe('NoteCard', () => {
   it('should render markdown on finalize', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -113,6 +120,7 @@ describe('NoteCard', () => {
   it('should show error message with error class', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -132,11 +140,13 @@ describe('NoteCard', () => {
     document.body.appendChild(target2);
 
     const card1 = new NoteCard({
+      id: 'test-card-1',
       originalText: 'First text',
       targetElement: target1,
     });
 
     const card2 = new NoteCard({
+      id: 'test-card-2',
       originalText: 'Second text',
       targetElement: target2 as HTMLElement,
     });
@@ -157,6 +167,7 @@ describe('NoteCard', () => {
   it('should have toggle button with collapse icon', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -169,6 +180,7 @@ describe('NoteCard', () => {
   it('should start with isCollapsed() returning false', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -180,6 +192,7 @@ describe('NoteCard', () => {
   it('should toggle collapse state when toggleCollapse() is called', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -195,6 +208,7 @@ describe('NoteCard', () => {
   it('should hide card body when collapsed', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -210,6 +224,7 @@ describe('NoteCard', () => {
   it('should add .collapsed class to note-card when collapsed', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });
@@ -231,8 +246,16 @@ describe('NoteCard', () => {
     target2.id = 'test-target-2';
     document.body.appendChild(target2);
 
-    const card1 = new NoteCard({ originalText: 'First', targetElement: target1 });
-    const card2 = new NoteCard({ originalText: 'Second', targetElement: target2 as HTMLElement });
+    const card1 = new NoteCard({
+      id: 'test-card-1',
+      originalText: 'First',
+      targetElement: target1,
+    });
+    const card2 = new NoteCard({
+      id: 'test-card-2',
+      originalText: 'Second',
+      targetElement: target2 as HTMLElement,
+    });
 
     card1.mount();
     card2.mount();
@@ -251,6 +274,7 @@ describe('NoteCard', () => {
   it('should toggle icon between ▾ and ▴', () => {
     const target = document.querySelector('#test-target') as HTMLElement;
     const card = new NoteCard({
+      id: 'test-note-1',
       originalText: 'Test text',
       targetElement: target,
     });

@@ -176,7 +176,7 @@
 }
 
 /* Note Count */
-.note-count {
+.popup-note-count {
   font-size: 11px;
   color: #64748b;
   text-align: center;
@@ -221,12 +221,6 @@
   font-size: 16px;
   font-weight: 600;
   color: #0f172a;
-}
-
-.note-count {
-  font-size: 12px;
-  color: #64748b;
-  font-weight: 400;
 }
 
 .note-card {

@@ -1,10 +1,8 @@
 // src/pages/options/Options.tsx
 /* global fetch */
 import React, { useState, useEffect } from 'react';
-import '@pages/options/options.css';
 import type { APIKeyItem, PromptTemplate, StorageSchema } from '@pages/background/storage.types';
 import { DEFAULT_PROMPTS, PROVIDERS } from '@pages/background/storage.types';
-import type { APIConfig } from '@pages/background/config';
 
 const STORAGE_KEYS: (keyof StorageSchema)[] = [
   'apiKeys',
@@ -99,23 +97,33 @@ export default function Options() {
     setKeyValidation((prev) => ({ ...prev, [id]: 'testing' }));
 
     try {
-      const config: APIConfig = {
-        baseURL: provider === 'DeepSeek' ? 'https://api.deepseek.com' : 'https://api.openai.com',
-        apiKey: key,
-        model: provider === 'DeepSeek' ? 'deepseek-chat' : 'gpt-3.5-turbo',
-        maxTokens: 10,
-        temperature: 0.7,
-        systemPrompt: 'test',
-      };
+      // Determine baseURL and endpoint based on provider
+      let baseURL: string;
+      let endpoint: string;
+      let model: string;
 
-      const response = await fetch(`${config.baseURL}/chat/completions`, {
+      if (provider === 'DeepSeek') {
+        baseURL = 'https://api.deepseek.com';
+        endpoint = '/chat/completions';
+        model = 'deepseek-chat';
+      } else if (provider === 'OpenAI') {
+        baseURL = 'https://api.openai.com';
+        endpoint = '/v1/chat/completions';
+        model = 'gpt-3.5-turbo';
+      } else {
+        // Local provider - skip test or use configurable endpoint
+        setKeyValidation((prev) => ({ ...prev, [id]: 'invalid' }));
+        return;
+      }
+
+      const response = await fetch(`${baseURL}${endpoint}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${config.apiKey}`,
+          Authorization: `Bearer ${key}`,
         },
         body: JSON.stringify({
-          model: config.model,
+          model: model,
           messages: [{ role: 'user', content: 'test' }],
           max_tokens: 10,
         }),

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import '@pages/popup/popup.css';
 import type { NoteData } from '@pages/background/messageTypes';
 import type { PromptTemplate, StorageSchema } from '@pages/background/storage.types';
 import { PROVIDERS, DEFAULT_PROMPTS } from '@pages/background/storage.types';
+import { apiConfig } from '@pages/background/config';
 
 const STORAGE_KEYS: (keyof StorageSchema)[] = [
   'apiKeys',
@@ -20,6 +20,7 @@ export default function Popup() {
   const [loading, setLoading] = useState(true);
   const [currentUrl, setCurrentUrl] = useState<string>('');
   const [siteDisabled, setSiteDisabled] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- used via functional setState update
   const [disabledSites, setDisabledSites] = useState<string[]>([]);
 
   useEffect(() => {
@@ -47,40 +48,53 @@ export default function Popup() {
         // Invalid URL
       }
 
-      console.log('[Popup] Query tabs result:', tabs[0]?.id, url);
+      if (apiConfig.debug) console.log('[Popup] Query tabs result:', tabs[0]?.id, url);
       if (tabs[0]?.id) {
-        console.log('[Popup] Sending GET_NOTES to tab:', tabs[0].id);
+        if (apiConfig.debug) console.log('[Popup] Sending GET_NOTES to tab:', tabs[0].id);
         chrome.tabs.sendMessage(
           tabs[0].id,
           { type: 'GET_NOTES', direction: 'to-content' },
           (response: { notes?: NoteData[] } | undefined) => {
-            console.log('[Popup] Received response:', response);
-            console.log('[Popup] chrome.runtime.lastError:', chrome.runtime.lastError?.message);
+            if (apiConfig.debug) console.log('[Popup] Received response:', response);
+            if (apiConfig.debug)
+              console.log('[Popup] chrome.runtime.lastError:', chrome.runtime.lastError?.message);
             if (chrome.runtime.lastError) {
-              console.log(
-                '[Popup] No response from content script:',
-                chrome.runtime.lastError.message
-              );
+              if (apiConfig.debug)
+                console.log(
+                  '[Popup] No response from content script:',
+                  chrome.runtime.lastError.message
+                );
             } else if (response?.notes) {
-              console.log('[Popup] Found', response.notes.length, 'notes');
+              if (apiConfig.debug) console.log('[Popup] Found', response.notes.length, 'notes');
               setNotes(response.notes);
             } else {
-              console.log('[Popup] No notes in response or response is undefined');
+              if (apiConfig.debug)
+                console.log('[Popup] No notes in response or response is undefined');
             }
             setLoading(false);
           }
         );
       } else {
-        console.log('[Popup] No active tab found');
+        if (apiConfig.debug) console.log('[Popup] No active tab found');
         setLoading(false);
       }
     });
 
     // Listen for notes updated from content script
-    const handleMessage = (message: { type: string; notes?: NoteData[] }) => {
+    const handleMessage = (
+      message: { type: string; notes?: NoteData[] },
+      sender: chrome.runtime.MessageSender
+    ) => {
       if (message.type === 'NOTES_UPDATED' && message.notes) {
-        console.log('[Popup] Received NOTES_UPDATED:', message.notes.length, 'notes');
-        setNotes(message.notes);
+        // Only accept updates from the currently active tab
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+          const activeTabId = tabs[0]?.id;
+          if (activeTabId && sender.tab?.id === activeTabId) {
+            if (apiConfig.debug)
+              console.log('[Popup] Received NOTES_UPDATED:', message.notes!.length, 'notes');
+            setNotes(message.notes!);
+          }
+        });
       }
     };
     chrome.runtime.onMessage.addListener(handleMessage);
@@ -102,32 +116,28 @@ export default function Popup() {
   const handleToggleSite = () => {
     try {
       const hostname = new URL(currentUrl).hostname;
-      let newDisabledSites: string[];
 
-      if (siteDisabled) {
-        // Re-enable site
-        newDisabledSites = disabledSites.filter((s) => s !== hostname);
-      } else {
-        // Disable site
-        newDisabledSites = [...disabledSites, hostname];
-      }
-
-      setDisabledSites(newDisabledSites);
-      setSiteDisabled(!siteDisabled);
-      chrome.storage.local.set({ disabledSites: newDisabledSites });
-
-      // Notify content script to update site disabled state
-      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        if (tabs[0]?.id) {
-          chrome.tabs
-            .sendMessage(tabs[0].id, {
-              type: 'SITE_DISABLED',
-              direction: 'to-content',
-              disabled: !siteDisabled,
-            })
-            .catch(() => {});
-        }
+      setDisabledSites((prev) => {
+        const newDisabledSites = prev.includes(hostname)
+          ? prev.filter((s) => s !== hostname)
+          : [...prev, hostname];
+        // Save to storage after state update
+        chrome.storage.local.set({ disabledSites: newDisabledSites });
+        // Notify content script to update site disabled state
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+          if (tabs[0]?.id) {
+            chrome.tabs
+              .sendMessage(tabs[0].id, {
+                type: 'SITE_DISABLED',
+                direction: 'to-content',
+                disabled: !prev.includes(hostname),
+              })
+              .catch(() => {});
+          }
+        });
+        return newDisabledSites;
       });
+      setSiteDisabled((prev) => !prev);
     } catch {
       // Invalid URL
     }
@@ -272,9 +282,9 @@ export default function Popup() {
             Export
           </button>
           {notes.length === 0 ? (
-            <div className="note-count">No notes for this page</div>
+            <div className="popup-note-count">No notes for this page</div>
           ) : (
-            <div className="note-count">
+            <div className="popup-note-count">
               {notes.length} note{notes.length !== 1 ? 's' : ''} on this page
             </div>
           )}
