@@ -2,11 +2,17 @@
 
 > [中文版](./README_zh.md) | English
 
-<img src="./public/icon-128.png" alt="InlineNote Icon" width="64" height="64" align="left" />
+<div align="center">
+  <img src="./public/icon-128.png" alt="InlineNote Icon" width="64" height="64" />
+</div>
 
 A lightweight browser extension for capturing web page notes with LLM-powered analysis. Hover over any paragraph, press `Alt+Click`, and get AI-generated insights displayed in a non-intrusive card — without polluting the original page styles.
 
-![React](https://img.shields.io/badge/React-19.2-blue) ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue) ![Chrome Extension](https://img.shields.io/badge/Chrome%20Extension-MV3-green)
+<p align="center">
+  <img src="https://img.shields.io/badge/React-19.2-blue" alt="React">
+  <img src="https://img.shields.io/badge/TypeScript-5.8-blue" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Chrome%20Extension-MV3-green" alt="Chrome Extension">
+</p>
 
 ## Features
 

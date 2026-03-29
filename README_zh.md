@@ -2,11 +2,17 @@
 
 > [English](./README.md) | 中文版
 
-<img src="./public/icon-128.png" alt="InlineNote 图标" width="64" height="64" align="left" />
+<div align="center">
+  <img src="./public/icon-128.png" alt="InlineNote 图标" width="64" height="64" />
+</div>
 
 一款轻量级浏览器插件,可在网页上捕获笔记并提供 LLM 驱动的 AI 分析。悬停任意段落,按下快捷键,即可在不干扰原网页样式的情况下,以非侵入式卡片形式展示"原文+AI 解析"。
 
-![React](https://img.shields.io/badge/React-19.2-blue) ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue) ![Chrome Extension](https://img.shields.io/badge/Chrome%20Extension-MV3-green)
+<p align="center">
+  <img src="https://img.shields.io/badge/React-19.2-blue" alt="React">
+  <img src="https://img.shields.io/badge/TypeScript-5.8-blue" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Chrome%20Extension-MV3-green" alt="Chrome Extension">
+</p>
 
 ## 功能特性
 
