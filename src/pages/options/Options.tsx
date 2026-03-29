@@ -73,14 +73,21 @@ export default function Options() {
     const newKey: APIKeyItem = {
       id: `key-${Date.now()}`,
       provider: PROVIDERS[0],
+      name: '',
+      url: '',
       key: '',
+      displayOrder: apiKeys.length,
     };
     const updated = [...apiKeys, newKey];
     setApiKeys(updated);
     saveToStorage({ apiKeys: updated });
   };
 
-  const handleUpdateApiKey = (id: string, field: 'provider' | 'key', value: string) => {
+  const handleUpdateApiKey = (
+    id: string,
+    field: 'provider' | 'name' | 'url' | 'key' | 'displayOrder',
+    value: string | number
+  ) => {
     const updated = apiKeys.map((k) => (k.id === id ? { ...k, [field]: value } : k));
     setApiKeys(updated);
     saveToStorage({ apiKeys: updated });
@@ -92,17 +99,22 @@ export default function Options() {
     saveToStorage({ apiKeys: updated });
   };
 
-  const handleTestApiKey = async (id: string, provider: string, key: string) => {
+  const handleTestApiKey = async (id: string, provider: string, url: string, key: string) => {
     if (!key) return;
     setKeyValidation((prev) => ({ ...prev, [id]: 'testing' }));
 
     try {
-      // Determine baseURL and endpoint based on provider
+      // Determine baseURL based on configured URL or provider fallback
       let baseURL: string;
       let endpoint: string;
       let model: string;
 
-      if (provider === 'DeepSeek') {
+      if (url) {
+        // Use configured URL
+        baseURL = url;
+        endpoint = '/chat/completions';
+        model = 'deepseek-chat';
+      } else if (provider === 'DeepSeek') {
         baseURL = 'https://api.deepseek.com';
         endpoint = '/chat/completions';
         model = 'deepseek-chat';
@@ -111,7 +123,7 @@ export default function Options() {
         endpoint = '/v1/chat/completions';
         model = 'gpt-3.5-turbo';
       } else {
-        // Local provider - skip test or use configurable endpoint
+        // Local provider - skip test
         setKeyValidation((prev) => ({ ...prev, [id]: 'invalid' }));
         return;
       }
@@ -191,13 +203,38 @@ export default function Options() {
                 </option>
               ))}
             </select>
+            <input
+              type="text"
+              className="key-input"
+              value={item.name}
+              onChange={(e) => handleUpdateApiKey(item.id, 'name', e.target.value)}
+              placeholder="Display name..."
+              aria-label="Display name"
+            />
+            <input
+              type="text"
+              className="key-input"
+              value={item.url}
+              onChange={(e) => handleUpdateApiKey(item.id, 'url', e.target.value)}
+              onBlur={() => handleTestApiKey(item.id, item.provider, item.url, item.key)}
+              placeholder="API URL (e.g., https://api.deepseek.com)..."
+              aria-label="API URL"
+            />
+            <input
+              type="number"
+              className="key-input"
+              value={item.displayOrder}
+              onChange={(e) => handleUpdateApiKey(item.id, 'displayOrder', parseInt(e.target.value) || 0)}
+              placeholder="Order"
+              aria-label="Display order"
+            />
             <div className="key-input-wrapper">
               <input
                 type="password"
                 className="key-input"
                 value={item.key}
                 onChange={(e) => handleUpdateApiKey(item.id, 'key', e.target.value)}
-                onBlur={() => handleTestApiKey(item.id, item.provider, item.key)}
+                onBlur={() => handleTestApiKey(item.id, item.provider, item.url, item.key)}
                 placeholder="Enter API key..."
                 aria-label="API Key"
               />

@@ -3,7 +3,10 @@
 export interface APIKeyItem {
   id: string;
   provider: string;
+  name: string;
+  url: string;
   key: string;
+  displayOrder: number;
 }
 
 export interface PromptTemplate {

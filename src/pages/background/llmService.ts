@@ -2,7 +2,7 @@
 /* global fetch, setTimeout */
 
 import type { ErrorCode } from './messageTypes';
-import { apiConfig } from './config';
+import type { APIKeyItem, PromptTemplate, StorageSchema } from './storage.types';
 import { SSEParser } from './sseParser';
 
 /**
@@ -51,37 +51,59 @@ export class LLMService implements LLMServiceInterface {
     const { text, url, prompt, onChunk, onEnd, onError } = params;
     this.currentRequest = new AbortController();
 
-    if (apiConfig.debug) {
-      console.log('[LLMService] Request started:', {
-        textLength: text.length,
-        url,
-        model: apiConfig.model,
-        baseURL: apiConfig.baseURL,
-      });
-    }
+    // 从 storage 读取配置
+    chrome.storage.local.get(
+      ['selectedProvider', 'selectedPromptId', 'apiKeys', 'prompts'],
+      (storageResult: Partial<StorageSchema>) => {
+        const selectedProvider = storageResult.selectedProvider || 'DeepSeek';
+        const selectedPromptId = storageResult.selectedPromptId || 'default-summary';
+        const apiKeys = storageResult.apiKeys || [];
+        const prompts = storageResult.prompts || [];
 
-    // 构建 messages
-    const userContent = prompt ? `原文：${text}\n\n${prompt}` : `请简洁地解释以下内容：${text}`;
+        // 根据 selectedProvider 查找对应的 APIKeyItem
+        const apiKeyItem = apiKeys.find((k: APIKeyItem) => k.provider === selectedProvider);
 
-    const messages = [
-      { role: 'system' as const, content: apiConfig.systemPrompt },
-      { role: 'user' as const, content: userContent },
-    ];
+        if (!apiKeyItem || !apiKeyItem.url || !apiKeyItem.key) {
+          onError({
+            code: 'API_ERROR',
+            message: `请在设置页面配置 ${selectedProvider} 的 API Key 和 URL`,
+          });
+          return;
+        }
 
-    // 构建请求体
-    const requestBody = {
-      model: apiConfig.model,
-      messages,
-      stream: true,
-      temperature: apiConfig.temperature,
-      max_tokens: apiConfig.maxTokens,
-    };
+        // 根据 selectedPromptId 查找对应的 PromptTemplate
+        const promptTemplate = prompts.find((p: PromptTemplate) => p.id === selectedPromptId);
 
-    // 发起请求
-    this.executeRequest(requestBody, onChunk, onEnd, onError);
+        // 构建 messages
+        const userContent = prompt
+          ? `原文：${text}\n\n${prompt}`
+          : promptTemplate
+            ? promptTemplate.content.replace('{{text}}', text)
+            : `请简洁地解释以下内容：${text}`;
+
+        const messages = [
+          { role: 'system' as const, content: '你是一个专业的助手，请简洁地解释用户提供的内容。' },
+          { role: 'user' as const, content: userContent },
+        ];
+
+        // 构建请求体
+        const requestBody = {
+          model: 'deepseek-chat',
+          messages,
+          stream: true,
+          temperature: 0.7,
+          max_tokens: 1000,
+        };
+
+        // 发起请求，使用配置的 URL
+        this.executeRequest(apiKeyItem.url, apiKeyItem.key, requestBody, onChunk, onEnd, onError);
+      }
+    );
   }
 
   private async executeRequest(
+    baseURL: string,
+    apiKey: string,
     requestBody: object,
     onChunk: (chunk: string) => void,
     onEnd: (fullResponse: string) => void,
@@ -90,19 +112,12 @@ export class LLMService implements LLMServiceInterface {
     const controller = this.currentRequest;
     if (!controller) return;
 
-    if (apiConfig.debug) {
-      console.log(
-        '[LLMService] Sending fetch request to:',
-        `${apiConfig.baseURL}/chat/completions`
-      );
-    }
-
     try {
-      const response = await fetch(`${apiConfig.baseURL}/chat/completions`, {
+      const response = await fetch(`${baseURL}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiConfig.apiKey}`,
+          Authorization: `Bearer ${apiKey}`,
           Accept: 'text/event-stream',
         },
         body: JSON.stringify(requestBody),
@@ -158,27 +173,17 @@ export class LLMService implements LLMServiceInterface {
     let fullResponse = '';
     let chunkCount = 0;
 
-    if (apiConfig.debug) {
-      console.log('[LLMService] SSE stream started parsing');
-    }
-
     try {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
 
         const chunk = decoder.decode(value, { stream: true });
-        if (apiConfig.debug) {
-          console.log('[LLMService] Raw SSE chunk received:', chunk.slice(0, 100));
-        }
         const messages = parser.parse(chunk);
 
         for (const msg of messages) {
           chunkCount++;
           fullResponse += msg;
-          if (apiConfig.debug) {
-            console.log('[LLMService] Parsed message chunk:', chunkCount, msg.slice(0, 50));
-          }
           // 打字机延迟
           await this.delayChunk(msg, signal, onChunk);
         }

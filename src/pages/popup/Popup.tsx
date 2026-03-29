@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { NoteData } from '@pages/background/messageTypes';
-import type { PromptTemplate, StorageSchema } from '@pages/background/storage.types';
+import type { APIKeyItem, PromptTemplate, StorageSchema } from '@pages/background/storage.types';
 import { PROVIDERS, DEFAULT_PROMPTS } from '@pages/background/storage.types';
 import { apiConfig } from '@pages/background/config';
 
@@ -14,6 +14,7 @@ const STORAGE_KEYS: (keyof StorageSchema)[] = [
 
 export default function Popup() {
   const [provider, setProvider] = useState<string>('DeepSeek');
+  const [apiKeys, setApiKeys] = useState<APIKeyItem[]>([]);
   const [prompts, setPrompts] = useState<PromptTemplate[]>(DEFAULT_PROMPTS);
   const [selectedPromptId, setSelectedPromptId] = useState<string>('default-summary');
   const [notes, setNotes] = useState<NoteData[]>([]);
@@ -23,10 +24,16 @@ export default function Popup() {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- used via functional setState update
   const [disabledSites, setDisabledSites] = useState<string[]>([]);
 
+  // Get sorted providers from apiKeys, fallback to PROVIDERS
+  const sortedProviders = apiKeys.length > 0
+    ? [...apiKeys].sort((a, b) => a.displayOrder - b.displayOrder).map((k) => k.provider)
+    : [...PROVIDERS];
+
   useEffect(() => {
     // Load settings from storage
     chrome.storage.local.get(STORAGE_KEYS, (result: Partial<StorageSchema>) => {
       if (result.selectedProvider) setProvider(result.selectedProvider);
+      if (result.apiKeys?.length) setApiKeys(result.apiKeys);
       if (result.prompts?.length) setPrompts(result.prompts);
       if (result.selectedPromptId) setSelectedPromptId(result.selectedPromptId);
       if (result.disabledSites) setDisabledSites(result.disabledSites);
@@ -227,7 +234,7 @@ export default function Popup() {
           aria-label="Select LLM Provider"
           disabled={siteDisabled}
         >
-          {PROVIDERS.map((p) => (
+          {sortedProviders.map((p) => (
             <option key={p} value={p}>
               {p}
             </option>
