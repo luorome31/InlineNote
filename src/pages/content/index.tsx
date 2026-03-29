@@ -9,6 +9,7 @@ import type { SelectedBlock } from './types/content.types';
 import { KeyboardController } from './services/KeyboardController';
 import { ExportPreviewModal } from './components/ExportPreviewModal';
 import type { NoteData } from '../background/messageTypes';
+import { apiConfig } from '@pages/background/config';
 
 let noteCard: NoteCard | null = null;
 let keyboardController: KeyboardController | null = null;
@@ -121,7 +122,12 @@ async function handleExportShortcut(): Promise<boolean> {
   return true;
 }
 
-function createNoteCard(targetElement: HTMLElement, originalText: string, pageUrl: string) {
+function createNoteCard(
+  targetElement: HTMLElement,
+  originalText: string,
+  pageUrl: string,
+  rect?: { width: number }
+) {
   // Prevent duplicate note cards for the same text being processed
   if (processingNoteId) {
     console.log('[ContentScript] Already processing a note, skipping duplicate creation');
@@ -136,6 +142,7 @@ function createNoteCard(targetElement: HTMLElement, originalText: string, pageUr
     id: noteId,
     originalText,
     targetElement,
+    rect,
     onClose: (closedNoteId: string) => {
       // Remove note from currentPageNotes by id
       currentPageNotes = currentPageNotes.filter((n) => n.id !== closedNoteId);
@@ -330,7 +337,8 @@ function SelectionDisplay() {
         createNoteCard(
           selectedBlockRef.current.element,
           selectedBlockRef.current.text,
-          window.location.href
+          window.location.href,
+          { width: selectedBlockRef.current.rect.width }
         );
       }
     };
@@ -345,6 +353,10 @@ function SelectionDisplay() {
       keyboardController = null;
     };
   }, []);
+
+  if (!apiConfig.debug) {
+    return null;
+  }
 
   if (!selectedBlock) {
     return (

@@ -25,6 +25,7 @@ export interface StorageSchema {
   selectedProvider: string;
   selectedPromptId: string;
   disabledSites: string[];
+  showThinkContent: boolean;
 }
 
 export const DEFAULT_PROMPTS: PromptTemplate[] = [

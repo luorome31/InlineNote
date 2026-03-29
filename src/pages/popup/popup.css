@@ -11,8 +11,15 @@
 /* Header */
 .popup-header {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 12px;
+}
+
+.popup-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1e293b;
 }
 
 .settings-btn {

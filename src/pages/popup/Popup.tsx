@@ -10,6 +10,7 @@ const STORAGE_KEYS: (keyof StorageSchema)[] = [
   'selectedProvider',
   'selectedPromptId',
   'disabledSites',
+  'showThinkContent',
 ];
 
 export default function Popup() {
@@ -23,15 +24,16 @@ export default function Popup() {
   const [siteDisabled, setSiteDisabled] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- used via functional setState update
   const [disabledSites, setDisabledSites] = useState<string[]>([]);
+  const [showThinkContent, setShowThinkContent] = useState(true);
 
   // Get sorted providers from apiKeys with id, fallback to PROVIDERS
-  const sortedProviderItems = apiKeys.length > 0
-    ? [...apiKeys].sort((a, b) => a.displayOrder - b.displayOrder)
-    : [];
+  const sortedProviderItems =
+    apiKeys.length > 0 ? [...apiKeys].sort((a, b) => a.displayOrder - b.displayOrder) : [];
   // For display, use name; for selection, use id
-  const providerOptions = sortedProviderItems.length > 0
-    ? sortedProviderItems.map((k) => ({ id: k.id, name: k.name }))
-    : PROVIDERS.map((p) => ({ id: p, name: p }));
+  const providerOptions =
+    sortedProviderItems.length > 0
+      ? sortedProviderItems.map((k) => ({ id: k.id, name: k.name }))
+      : PROVIDERS.map((p) => ({ id: p, name: p }));
 
   useEffect(() => {
     // Load settings from storage
@@ -41,6 +43,7 @@ export default function Popup() {
       if (result.prompts?.length) setPrompts(result.prompts);
       if (result.selectedPromptId) setSelectedPromptId(result.selectedPromptId);
       if (result.disabledSites) setDisabledSites(result.disabledSites);
+      if (result.showThinkContent !== undefined) setShowThinkContent(result.showThinkContent);
     });
 
     // Get current tab info and notes
@@ -154,6 +157,12 @@ export default function Popup() {
     }
   };
 
+  const handleToggleThink = () => {
+    const newValue = !showThinkContent;
+    setShowThinkContent(newValue);
+    chrome.storage.local.set({ showThinkContent: newValue });
+  };
+
   const handleOpenSettings = () => {
     chrome.runtime.openOptionsPage();
   };
@@ -188,8 +197,9 @@ export default function Popup() {
 
   return (
     <div className="popup-container">
-      {/* Header with settings */}
+      {/* Header with plugin name and settings */}
       <div className="popup-header">
+        <span className="popup-title">InlineNote</span>
         <button
           className="settings-btn"
           onClick={handleOpenSettings}
@@ -221,6 +231,20 @@ export default function Popup() {
           role="switch"
           aria-checked={siteDisabled}
           aria-label="Toggle site disable"
+        >
+          <span className="toggle-slider" />
+        </button>
+      </div>
+
+      {/* Show Think Content Toggle */}
+      <div className="site-toggle">
+        <span className="site-toggle-label">Show think content</span>
+        <button
+          className={`toggle-switch ${showThinkContent ? 'active' : ''}`}
+          onClick={handleToggleThink}
+          role="switch"
+          aria-checked={showThinkContent}
+          aria-label="Toggle show think content"
         >
           <span className="toggle-slider" />
         </button>

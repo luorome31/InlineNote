@@ -1,9 +1,62 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { NoteCard } from './NoteCard';
+
+// Mutable storage for test control
+let mockShowThinkContent = false;
+let chromeGetSpy: ReturnType<typeof vi.spyOn> | undefined;
+
+// Mock onChanged for storage listener
+const mockOnChanged = {
+  addListener: vi.fn(),
+  removeListener: vi.fn(),
+};
+
+// Type for chrome.storage
+interface ChromeStorage {
+  local: {
+    get: ReturnType<typeof vi.fn>;
+    set?: ReturnType<typeof vi.fn>;
+    remove?: ReturnType<typeof vi.fn>;
+  };
+  onChanged?: typeof mockOnChanged;
+}
+
+// Helper to safely access chrome.storage
+function getChromeStorage(): { chrome?: { storage?: ChromeStorage } } {
+  return globalThis as unknown as { chrome?: { storage?: ChromeStorage } };
+}
 
 describe('NoteCard', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     document.body.innerHTML = '<div id="test-target"></div>';
+
+    // Spy on the existing chrome.storage.local.get from setup.ts
+    const chromeStorageLocal = getChromeStorage().chrome?.storage?.local;
+    if (chromeStorageLocal?.get) {
+      chromeGetSpy = vi
+        .spyOn(chromeStorageLocal, 'get')
+        .mockImplementation(
+          (_keys: string[], callback: (result: { showThinkContent?: boolean }) => void) => {
+            callback({ showThinkContent: mockShowThinkContent });
+          }
+        );
+    }
+
+    // Mock chrome.storage.onChanged
+    const chrome = getChromeStorage().chrome;
+    if (chrome?.storage) {
+      chrome.storage.onChanged = mockOnChanged;
+    }
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    chromeGetSpy?.mockRestore();
+    chromeGetSpy = undefined;
+    mockShowThinkContent = false; // Reset for next test
+    mockOnChanged.addListener.mockClear();
+    mockOnChanged.removeListener.mockClear();
   });
 
   it('should create a NoteCard instance', () => {
@@ -292,5 +345,90 @@ describe('NoteCard', () => {
     // After expand
     card.toggleCollapse();
     expect(toggleBtn.textContent).toBe('▾');
+  });
+
+  describe('Filtering', () => {
+    beforeEach(() => {
+      mockShowThinkContent = false;
+    });
+
+    it('should show thinking process when showThinkContent is true', async () => {
+      mockShowThinkContent = true;
+      const target = document.querySelector('#test-target') as HTMLElement;
+      const card = new NoteCard({
+        id: 'test-note-1',
+        originalText: 'Test text',
+        targetElement: target,
+      });
+
+      card.mount();
+      card.appendAIResponse('Hello <think>reasoning</think> world');
+
+      vi.runAllTimers();
+      const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
+      card.finalizeAIResponse();
+
+      const text = aiResponse?.textContent?.replace(/\s+/g, ' ').trim();
+      expect(text).toContain('reasoning');
+      expect(text).toBe('Hello reasoning world');
+    });
+
+    it('should NOT leak partial <think> tags during streaming', async () => {
+      const target = document.querySelector('#test-target') as HTMLElement;
+      const card = new NoteCard({
+        id: 'test-note-1',
+        originalText: 'Test text',
+        targetElement: target,
+      });
+
+      card.mount();
+      card.appendAIResponse('He');
+      card.appendAIResponse('ll');
+      card.appendAIResponse('o <th');
+
+      vi.runAllTimers();
+      const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
+      card.finalizeAIResponse();
+
+      const text = aiResponse?.textContent?.trim();
+      expect(text).not.toContain('<th');
+      expect(text).toBe('Hello');
+    });
+
+    it('should correctly handle completed <think> tag during streaming', () => {
+      const target = document.querySelector('#test-target') as HTMLElement;
+      const card = new NoteCard({
+        id: 'test-note-1',
+        originalText: 'Test text',
+        targetElement: target,
+      });
+
+      card.mount();
+      card.appendAIResponse('Hello <think>thinking</think> world');
+      card.finalizeAIResponse();
+
+      const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
+      const text = aiResponse?.textContent?.replace(/\s+/g, ' ').trim();
+      expect(text).not.toContain('<think');
+      expect(text).toBe('Hello world');
+    });
+
+    it('should strip escaped &lt;think&gt; tags', () => {
+      const target = document.querySelector('#test-target') as HTMLElement;
+      const card = new NoteCard({
+        id: 'test-note-1',
+        originalText: 'Test text',
+        targetElement: target,
+      });
+
+      card.mount();
+      card.appendAIResponse('Hello <think>secret</think> world');
+      card.finalizeAIResponse();
+
+      const aiResponse = card.getShadowRoot()?.querySelector('.ai-response');
+      const html = aiResponse?.innerHTML || '';
+      expect(html).not.toContain('&lt;think&gt;');
+      expect(html).not.toContain('secret');
+    });
   });
 });
