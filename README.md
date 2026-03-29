@@ -1,181 +1,146 @@
-<div align="center">
-<img src="public/icon-128.png" alt="logo"/>
-<h1> Minimalist Chrome/Firefox Extension Boilerplate with<br/>React + Vite + TypeScript + TailwindCSS</h1>
+# InlineNote
 
-<h5>
-This template repository is a side product of my Chrome Extension <a target="_blank" rel="noopener noreferrer" href="https://chrome.google.com/webstore/detail/supatabs/icbcnjlaegndjabnjbaeihnnmidbfigk">Supatabs</a>.
-<br />
-If you tend to have tons of tabs open, or are a OneTab user, make sure to check it out <a target="_blank" rel="noopener noreferrer" href="https://chrome.google.com/webstore/detail/supatabs/icbcnjlaegndjabnjbaeihnnmidbfigk">here</a>!
-</h5>
+> [中文版](./README_zh.md) | English
 
-<h5>Supatabs is an example and showcase of what you can develop with this template. (anything you want, really 🚀)</h5>
+<img src="./public/icon-128.png" alt="InlineNote Icon" width="64" height="64" align="left" />
 
-</div>
+A lightweight browser extension for capturing web page notes with LLM-powered analysis. Hover over any paragraph, press `Alt+Click`, and get AI-generated insights displayed in a non-intrusive card — without polluting the original page styles.
 
-## Table of Contents
+![React](https://img.shields.io/badge/React-19.2-blue) ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue) ![Chrome Extension](https://img.shields.io/badge/Chrome%20Extension-MV3-green)
 
-- [Intro](#intro)
-- [Features](#features)
-- [Usage](#usage)
-  - [Getting Started](#gettingStarted) 
-  - [Customization](#customization)
-  - [Publish](#publish)
-- [Tech Docs](#tech)
-- [Credit](#credit)
-- [Contributing](#contributing)
+## Features
 
+- **Inline Annotations** — Select any paragraph on a webpage and get instant AI analysis displayed directly below it
+- **Streaming Responses** — Watch AI responses type out in real-time with SSE streaming support
+- **Multi-Provider Support** — Works with OpenAI, DeepSeek, SiliconFlow, TogetherAI, Ollama, and any OpenAI-compatible API
+- **Per-Site Toggle** — Enable or disable the extension on specific websites
+- **Think Content Filter** — Toggle visibility of AI reasoning content (e.g., `<think>` blocks from models like DeepSeek)
+- **Markdown Export** — Export all notes from the current page as a formatted Markdown file
 
-## Intro <a name="intro"></a>
-This boilerplate is meant to be a minimal quick start for creating chrome/firefox extensions using React, Typescript and Tailwind CSS.
+## How It Works
 
-It includes all possible pages such as **new tab**, **dev panel**, **pop up**, etc., as well as corresponding manifest settings by default.
-You will likely have to customize/delete some of the pages (see docs below).
+1. **Hover** over any paragraph on a webpage
+2. Press **`Alt`** to see a highlight feedback
+3. **Alt+Click** to capture the text and trigger AI analysis
+4. View the AI response in a collapsible card rendered below the paragraph
+5. Use **`Esc`** to dismiss the card
+6. Click the extension icon to export all notes from the current page
 
-You can build dist files for both Chrome and Firefox with manifest v3.
+### Screenshots
 
-If you are looking for a React focused way to access the local storage, I also implemented a chrome local/sync storage hook. The hook works
-well with this template. [Check it out here](https://gist.github.com/JohnBra/c81451ea7bc9e77f8021beb4f198ab96).
+<img src="./public/example-image.png" alt="InlineNote Popup UI" width="400" />
 
-## Features <a name="features"></a>
-- [React 19](https://reactjs.org/)
-- [TypeScript](https://www.typescriptlang.org/)
-- [Tailwind CSS 4](https://tailwindcss.com/)
-- [i18n (optional)](https://developer.chrome.com/docs/extensions/reference/api/i18n)
-- [Cross browser development with polyfill (optional)](https://github.com/mozilla/webextension-polyfill?tab=readme-ov-file#basic-setup-with-module-bundlers)
-- [ESLint](https://eslint.org/)
-- [Chrome Extension Manifest Version 3](https://developer.chrome.com/docs/extensions/mv3/intro/)
-- [Github Action](https://github.com/JohnBra/vite-web-extension/actions/workflows/ci.yml) to build and zip your extension (manual trigger)
+## Installation
 
-## Usage <a name="usage"></a>
+### Prerequisites
 
-### Getting Started <a name="gettingStarted"></a>
+- Node.js 18+
+- npm 9+
 
-#### Developing and building
-This template comes with build configs for both Chrome and Firefox. Running
-`dev` or `build` commands without specifying the browser target will build
-for Chrome by default.
+### Build from Source
 
-1. Clone this repository or click "Use this template"
-2. Change `name` and `description` in `manifest.json`
-3. Run `yarn` or `npm i` (check your node version >= 16)
-4. Run `yarn dev[:chrome|:firefox]`, or `npm run dev[:chrome|:firefox]`
+```bash
+# Install dependencies
+npm install --legacy-peer-deps
 
-Running a `dev` command will build your extension and watch for changes in the 
-source files. Changing the source files will refresh the corresponding 
-`dist_<chrome|firefox>` folder.
+# Build for Chrome
+npm run build:chrome
 
-To create an optimized production build, run `yarn build[:chrome|:firefox]`, or
-`npm run build[:chrome|:firefox]`.
-
-#### Load your extension
-For Chrome
-1. Open - Chrome browser
-2. Access - [chrome://extensions](chrome://extensions)
-3. Tick - Developer mode
-4. Find - Load unpacked extension
-5. Select - `dist_chrome` folder in this project (after dev or build)
-
-For Firefox
-1. Open - Firefox browser
-2. Access - [about:debugging#/runtime/this-firefox](about:debugging#/runtime/this-firefox)
-3. Click - Load temporary Add-on
-4. Select - any file in `dist_firefox` folder (i.e. `manifest.json`) in this project (after dev or build)
-
-### Customization <a name="customization"></a>
-
-#### Adding / removing pages
-The template includes source code for **all** of the extension pages (i.e. New Tab, Dev Tools, Popup, Side Panel
-etc.). You will likely have to customize it to fit your needs.
-
-E.g. you don't want the newtab page to activate whenever you open a new tab:
-1. remove the directory `newtab` and its contents in `src/pages`
-2. remove `chrome_url_overrides: { newtab: 'src/pages/newtab/index.html' },` in `manifest.json`
-
-Some pages like the "Side Panel" don't work the exact same in Chrome and Firefox. While this template includes
-the source code for the side panel, it won't automatically be included in the dist file to prevent cross browser
-build warnings.
-
-To include the side panel for Chrome add the following to the `manifest.json`:
-
-```typescript
-{
-  "manifest_version": 3,
-  // ...
-  "permissions": [
-    "activeTab",
-    "sidePanel" // <-- permission for sidepanel
-  ],
-  // ...
-  "side_panel": {
-    "default_path": "src/pages/panel/index.html" // <-- tell vite to include it in the build files
-  },
-  // ...
-}
+# Build for Firefox
+npm run build:firefox
 ```
 
-If you need to declare pages in addition to the manifest pages, e.g. a custom `app` page, create a 
-new folder in the `pages` directory and add the corresponding `.html`, `.tsx` and `.css` 
-files (see `options/*` for an example to copy). Then include the root html in the `vite.config.base.ts` 
-file under `build.rollupOptions.input` like so:
+### Load in Browser
 
-```typescript
-// ...
-build: {
-   rollupOptions: {
-      input: {
-         app: resolve(pagesDir, "app", "index.html"),
-      },
-      output: {
-         entryFileNames: (chunk) => `src/pages/${chunk.name}/index.js`,
-      },
-   },
-}
-// ...
+**Chrome / Chromium-based browsers:**
+
+1. Open `chrome://extensions/`
+2. Enable **Developer mode**
+3. Click **Load unpacked**
+4. Select the `dist_chrome` directory
+
+**Firefox:**
+
+1. Open `about:debugging#/runtime/this-firefox`
+2. Click **Load Temporary Add-on**
+3. Select `dist_firefox/manifest.json`
+
+## Configuration
+
+1. Click the InlineNote icon in your browser toolbar
+2. Click the **Settings** (gear) icon to open the Options page
+3. Add your API keys for supported providers
+4. Optionally customize prompt templates
+
+### Supported Providers
+
+| Provider    | Default Model                    | API Format        |
+| ----------- | -------------------------------- | ----------------- |
+| OpenAI      | `gpt-3.5-turbo`                  | OpenAI            |
+| DeepSeek    | `deepseek-chat`                  | OpenAI-compatible |
+| SiliconFlow | `deepseek-chat`                  | OpenAI-compatible |
+| TogetherAI  | `meta-llama/Llama-3-70b-chat-hf` | OpenAI-compatible |
+| Ollama      | `llama3`                         | OpenAI-compatible |
+| Custom      | User-defined                     | OpenAI-compatible |
+
+## Keyboard Shortcuts
+
+| Shortcut     | Action                               |
+| ------------ | ------------------------------------ |
+| `Alt` (hold) | Preview highlight on hovered element |
+| `Alt+Click`  | Capture text and create note         |
+| `Esc`        | Dismiss active note card             |
+
+## Architecture
+
+```
+src/
+├── pages/
+│   ├── content/       # Content Script - DOM interaction, Shadow DOM rendering
+│   ├── background/    # Service Worker - LLM API communication, storage
+│   ├── popup/         # Popup UI - quick actions, notes overview
+│   └── options/       # Options page - API keys, prompt templates
 ```
 
-#### Styling
-CSS files in the `src/pages/*` directories are not necessary. They are left in there in case you want 
-to use it in combination with Tailwind CSS. **Feel free to delete them**.
+**Communication Flow:**
 
-Tailwind can be configured, themed and extended according to the [docs](https://tailwindcss.com/docs/theme).
+```
+Content Script ──message──> Background Worker ──fetch──> LLM API
+                              │                          │
+                              │                          (streaming SSE)
+                              │                          │
+Content Script <──message─── Background Worker <──────────┘
+     │                              │
+     └── Shadow DOM card update ◄───┘
+```
 
-#### Internationalization (i18n)
-To enable internationalization set the `localize` flag in the `vite.config.base.ts` to `true`.
+## Tech Stack
 
-The template includes a directory `locales` with a basic setup for english i18n. Enabling i18n
-will pull the name and description for your extension from the english translation files instead
-of the manifest.
+| Category   | Technology                     |
+| ---------- | ------------------------------ |
+| Build Tool | Vite 6 + @crxjs/vite-plugin    |
+| Framework  | React 19                       |
+| Language   | TypeScript 5 (strict mode)     |
+| Styling    | Tailwind CSS 4                 |
+| Browser    | Chrome / Firefox (Manifest V3) |
+| Testing    | Vitest + jsdom                 |
 
-Follow the instructions in the [official docs](https://developer.chrome.com/docs/extensions/reference/api/i18n#description) 
-to add other translations and retrieve them in the extension.
+## Development
 
-If you don't need i18n you can ignore the `locales` directory until you need it, as it won't
-be copied into the build folder unless the `localize` flag is set to `true`.
+```bash
+# Run tests
+npm test           # Watch mode
+npm run test:run   # Single run
+npm run test:ui    # UI mode
 
-### Publish your extension to the CWS<a name="publish"></a>
-To upload an extension to the Chrome store you have to pack (zip) it and then upload it to your item 
-in the Chrome Web Store.
+# Linting & Formatting
+npm run lint        # ESLint
+npm run format      # Prettier
 
-This repo includes a Github Action Workflow to create a 
-[optimized prod build and the zip file](https://github.com/JohnBra/vite-web-extension/actions/workflows/ci.yml).
+# Type checking
+npm run typecheck
+```
 
-To run the workflow do the following:
-1. Go to the **"Actions"** tab in your forked repository from this template
-2. In the left sidebar click on **"Build and Zip Chrome Extension"**
-3. Click on **"Run Workflow"** and select the main branch, then **"Run Workflow"**
-4. Refresh the page and click the most recent run
-5. In the summary page **"Artifacts"** section click on the generated **"vite-web-extension-chrome"**
-6. Upload this file to the Chrome Web Store as described [here](https://developer.chrome.com/docs/webstore/publish/)
+## License
 
-# Tech Docs <a name="tech"></a>
-- [Vite](https://vitejs.dev/)
-- [Vite Plugins](https://vitejs.dev/guide/api-plugin.html)
-- [Chrome Extension with manifest 3](https://developer.chrome.com/docs/extensions/mv3/)
-- [Chrome Extension i18n](https://developer.chrome.com/docs/extensions/reference/api/i18n#description)
-- [Cross browser development with webextension-polyfill](https://github.com/mozilla/webextension-polyfill?tab=readme-ov-file#webextension-browser-api-polyfill)
-- [@crxjs/vite-plugin](https://crxjs.dev/vite-plugin)
-- [Rollup](https://rollupjs.org/guide/en/)
-- [Tailwind CSS 4](https://tailwindcss.com/docs/configuration)
-
-# Contributing <a name="contributing"></a>
-Feel free to open PRs or raise issues!
+MIT
