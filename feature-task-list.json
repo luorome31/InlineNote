@@ -69,16 +69,30 @@
     {
       "id": "T011",
       "description": "Popup UI：实现当前页笔记概览列表、一键导出 Markdown 文件",
-      "status": "pending",
+      "status": "passed",
       "priority": "high",
       "dependencies": ["T010", "T014"]
     },
     {
       "id": "T012",
       "description": "Options UI：API Key 设置、自定义 Prompt 模板管理",
-      "status": "pending",
+      "status": "passed",
       "priority": "medium",
       "dependencies": []
+    },
+    {
+      "id": "T020",
+      "description": "Options 界面美化：优化布局、配色、输入体验，与 Popup UI 风格统一",
+      "status": "pending",
+      "priority": "medium",
+      "dependencies": ["T012"]
+    },
+    {
+      "id": "T019",
+      "description": "Options和Popup 配置应用到 LLM 调用：将 chrome.storage.local 中的 selectedProvider/selectedPromptId/apiKeys 实际用于 llmService 的 API 请求",
+      "status": "pending",
+      "priority": "high",
+      "dependencies": ["T012"]
     },
     {
       "id": "T013",

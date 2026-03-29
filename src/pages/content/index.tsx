@@ -14,6 +14,9 @@ let noteCard: NoteCard | null = null;
 let keyboardController: KeyboardController | null = null;
 let exportModal: ExportPreviewModal | null = null;
 let currentPageNotes: NoteData[] = [];
+let siteDisabled: boolean = false;
+// Track the noteId of the currently processing note to prevent duplicates
+let processingNoteId: string | null = null;
 
 // Module-level refs for keyboard handler access
 let highlightRef: React.RefObject<HighlightController | null> =
@@ -119,14 +122,36 @@ async function handleExportShortcut(): Promise<boolean> {
 }
 
 function createNoteCard(targetElement: HTMLElement, originalText: string, pageUrl: string) {
+  // Prevent duplicate note cards for the same text being processed
+  if (processingNoteId) {
+    console.log('[ContentScript] Already processing a note, skipping duplicate creation');
+    return;
+  }
+
+  // Generate unique id for this note at creation time
+  const noteId = `note-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  processingNoteId = noteId;
+
   const noteCardInstance = new NoteCard({
+    id: noteId,
     originalText,
     targetElement,
-    onClose: () => {
+    onClose: (closedNoteId: string) => {
+      // Remove note from currentPageNotes by id
+      currentPageNotes = currentPageNotes.filter((n) => n.id !== closedNoteId);
+      console.log('[ContentScript] Note closed, remaining notes:', currentPageNotes.length);
+      // Notify popup about note count change
+      chrome.runtime
+        .sendMessage({ type: 'NOTES_UPDATED', notes: currentPageNotes })
+        .catch(() => {});
       // Only null if this specific instance is still the current noteCard
       // (not if a newer card has replaced it)
       if (noteCard === noteCardInstance) {
         noteCard = null;
+      }
+      // Clear processing flag when note is closed
+      if (processingNoteId === closedNoteId) {
+        processingNoteId = null;
       }
     },
   });
@@ -169,22 +194,85 @@ interface ErrorMsg {
   direction: 'to-content';
   payload: { code: string; message: string };
 }
+interface SiteDisabledMsg {
+  type: 'SITE_DISABLED';
+  direction: 'to-content';
+  disabled: boolean;
+}
 type ContentMessage = StreamChunk | StreamEnd | ErrorMsg;
 
 // Listen for messages from Background
-chrome.runtime.onMessage.addListener((message: ContentMessage) => {
-  console.log('[ContentScript] Message received from Background:', message.type);
-  if (message.type === 'STREAM_CHUNK') {
-    console.log('[ContentScript] STREAM_CHUNK:', message.payload.chunk.slice(0, 30));
-    noteCard?.appendAIResponse(message.payload.chunk);
-  } else if (message.type === 'STREAM_END') {
-    console.log('[ContentScript] STREAM_END');
-    noteCard?.finalizeAIResponse();
-  } else if (message.type === 'ERROR') {
-    console.error('[ContentScript] ERROR:', message.payload.code, message.payload.message);
-    noteCard?.showError(message.payload.message);
+chrome.runtime.onMessage.addListener(
+  (
+    message: ContentMessage | { type: 'GET_NOTES'; direction: 'to-content' } | SiteDisabledMsg,
+    sender,
+    sendResponse
+  ) => {
+    console.log('[ContentScript] Message received:', message.type);
+
+    // Handle GET_NOTES from Popup
+    if (message.type === 'GET_NOTES' && message.direction === 'to-content') {
+      console.log(
+        '[ContentScript] GET_NOTES - currentPageNotes:',
+        JSON.stringify(currentPageNotes)
+      );
+      sendResponse({ notes: currentPageNotes });
+      return true;
+    }
+
+    // Handle SITE_DISABLED from Popup
+    if (message.type === 'SITE_DISABLED') {
+      siteDisabled = message.disabled;
+      console.log('[ContentScript] SITE_DISABLED - siteDisabled:', siteDisabled);
+      if (siteDisabled) {
+        // Remove existing note cards when site is disabled
+        noteCard?.unmount();
+        noteCard = null;
+      }
+      return;
+    }
+
+    if (message.type === 'STREAM_CHUNK') {
+      console.log('[ContentScript] STREAM_CHUNK:', message.payload.chunk.slice(0, 30));
+      noteCard?.appendAIResponse(message.payload.chunk);
+    } else if (message.type === 'STREAM_END') {
+      console.log('[ContentScript] STREAM_END');
+      // Capture the completed note BEFORE finalize (which clears _aiBuffer)
+      if (noteCard) {
+        const noteId = noteCard.getId();
+        const originalText = noteCard.getOriginalText();
+        const aiResponse = noteCard.getAIResponse();
+        console.log(
+          '[ContentScript] STREAM_END - originalText:',
+          originalText.slice(0, 50),
+          'aiResponse:',
+          aiResponse.slice(0, 50)
+        );
+        const noteData: NoteData = {
+          id: noteId,
+          originalText,
+          aiResponse,
+          createdAt: Date.now(),
+        };
+        // Avoid duplicates by checking if note with same id already exists
+        const isDuplicate = currentPageNotes.some((n) => n.id === noteId);
+        console.log('[ContentScript] Is duplicate?', isDuplicate);
+        if (!isDuplicate) {
+          currentPageNotes.push(noteData);
+          console.log('[ContentScript] Stored note, total notes:', currentPageNotes.length);
+        }
+      }
+      noteCard?.finalizeAIResponse();
+      // Clear processing flag
+      processingNoteId = null;
+    } else if (message.type === 'ERROR') {
+      console.error('[ContentScript] ERROR:', message.payload.code, message.payload.message);
+      noteCard?.showError(message.payload.message);
+      // Clear processing flag on error too
+      processingNoteId = null;
+    }
   }
-});
+);
 
 const div = document.createElement('div');
 div.id = '__root';
@@ -201,6 +289,18 @@ function SelectionDisplay() {
   const selectorRef = React.useRef<ElementSelector | null>(null);
 
   React.useEffect(() => {
+    // Check if current site is disabled
+    try {
+      const hostname = window.location.hostname;
+      chrome.storage.local.get(['disabledSites'], (result: { disabledSites?: string[] }) => {
+        const sites = result.disabledSites || [];
+        siteDisabled = sites.includes(hostname);
+        console.log('[ContentScript] Init - checking site disabled:', hostname, siteDisabled);
+      });
+    } catch {
+      // Invalid URL
+    }
+
     // Register setSelectedBlock for keyboard handler access
     setSelectedBlockExternal = setSelectedBlock;
 
@@ -226,7 +326,7 @@ function SelectionDisplay() {
 
     // Create NoteCard on Alt+Click
     const handleMouseDown = (e: MouseEvent) => {
-      if (e.altKey && selectedBlockRef.current) {
+      if (e.altKey && selectedBlockRef.current && !siteDisabled) {
         createNoteCard(
           selectedBlockRef.current.element,
           selectedBlockRef.current.text,

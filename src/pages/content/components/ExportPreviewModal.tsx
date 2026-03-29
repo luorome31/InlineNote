@@ -1,6 +1,13 @@
 // src/pages/content/components/ExportPreviewModal.tsx
 
+import { marked } from 'marked';
 import type { NoteData } from '../../background/messageTypes';
+import { sanitizeHtmlForExport } from '../services/sanitizeHtml';
+
+// Configure marked
+marked.setOptions({
+  breaks: true,
+});
 
 export interface ExportPreviewModalOptions {
   notes: NoteData[];
@@ -16,9 +23,11 @@ export class ExportPreviewModal {
   private shadow: ShadowRoot | null = null;
   private previousFocus: HTMLElement | null = null;
   private confirmButton: HTMLButtonElement | null = null;
+  private _theme: 'dark' | 'light' = 'dark';
 
-  constructor(options: ExportPreviewModalOptions) {
+  constructor(options: ExportPreviewModalOptions, theme: 'dark' | 'light' = 'dark') {
     this.options = options;
+    this._theme = theme;
   }
 
   mount(): void {
@@ -70,12 +79,12 @@ export class ExportPreviewModal {
       }
       .modal-content {
         background: #1a1a2e;
-        border-radius: 12px;
-        min-width: 400px;
-        max-width: 600px;
-        max-height: 80vh;
+        border-radius: 16px;
+        width: 90%;
+        max-width: 520px;
+        max-height: 85vh;
         overflow: auto;
-        box-shadow: 0 16px 64px rgba(0, 0, 0, 0.5);
+        box-shadow: 0 24px 48px rgba(0, 0, 0, 0.12), 0 8px 16px rgba(0, 0, 0, 0.08);
       }
       .modal-header {
         padding: 16px 20px;
@@ -100,8 +109,8 @@ export class ExportPreviewModal {
       }
       .close-btn:hover { color: #fff; }
       .modal-body {
-        padding: 16px 20px;
-        max-height: 400px;
+        padding: 16px 24px;
+        max-height: calc(85vh - 140px);
         overflow-y: auto;
       }
       .page-info {
@@ -160,6 +169,27 @@ export class ExportPreviewModal {
       }
     `;
 
+    // Light theme overrides
+    if (this._theme === 'light') {
+      const lightStyles = `
+        .modal-overlay { background: rgba(100, 116, 139, 0.4); backdrop-filter: blur(4px); }
+        .modal-content { background: #ffffff; border-radius: 16px; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.12), 0 8px 16px rgba(0, 0, 0, 0.08); }
+        .modal-header { border-bottom: 1px solid #f1f5f9; }
+        .modal-title { color: #0f172a; }
+        .close-btn { color: #94a3af; }
+        .close-btn:hover { color: #475569; }
+        .modal-body { max-height: calc(85vh - 140px); }
+        .note-item { background: #f8fafc; border: 1px solid #e2e8f0; }
+        .note-original { color: #475569; border-left-color: #3b82f6; }
+        .note-response { color: #334155; }
+        .btn-cancel { background: #f1f5f9; color: #475569; }
+        .btn-cancel:hover { background: #e2e8f0; }
+        .btn-confirm { background: #0f172a; color: #ffffff; }
+        .btn-confirm:hover { background: #1e293b; }
+      `;
+      style.textContent += lightStyles;
+    }
+
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.setAttribute('role', 'dialog');
@@ -215,8 +245,11 @@ export class ExportPreviewModal {
 
         const response = document.createElement('div');
         response.className = 'note-response';
-        response.textContent =
+        // Render markdown with truncation check
+        const truncatedResponse =
           note.aiResponse.length > 200 ? note.aiResponse.slice(0, 200) + '...' : note.aiResponse;
+        const html = marked.parse(truncatedResponse) as string;
+        response.innerHTML = sanitizeHtmlForExport(html);
 
         item.appendChild(original);
         item.appendChild(response);
